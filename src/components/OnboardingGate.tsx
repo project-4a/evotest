@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, Loader2, User } from 'lucide-react';
 import { Floating3DParticles } from './Floating3DParticles';
 import { AnimatedThemeToggler } from './ThemeToggle';
+import IntroSequence from './IntroSequence';
 
 export interface UserSession {
   mode: 'google' | 'github' | 'guest';
@@ -16,6 +17,9 @@ interface OnboardingGateProps {
   onComplete: (session: UserSession) => void;
   onGoogleLogin: () => Promise<void>;
   onGitHubLogin: () => Promise<void>;
+  playIntro: boolean;
+  introDone: boolean;
+  onIntroDone: () => void;
 }
 
 export function OnboardingGate({
@@ -24,12 +28,41 @@ export function OnboardingGate({
   onComplete,
   onGoogleLogin,
   onGitHubLogin,
+  playIntro,
+  introDone,
+  onIntroDone,
 }: OnboardingGateProps) {
   const [step, setStep] = useState<'landing' | 'auth'>('landing');
   const [loadingProvider, setLoadingProvider] = useState<'google' | 'github' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const brandRef = useRef<HTMLSpanElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+
+  const shouldRunIntro = playIntro && !introDone;
+  const startedWithIntroRef = useRef(shouldRunIntro);
+  const [revealed, setRevealed] = useState(!shouldRunIntro);
+
   const particleColor = theme === 'dark' ? '#FFFFFF' : '#09090b';
+
+  const getRevealStyle = (delayMs: number): React.CSSProperties | undefined => {
+    if (!startedWithIntroRef.current || introDone) return undefined;
+    if (!revealed) {
+      return {
+        opacity: 0,
+        transform: 'translate3d(0, 20px, 0)',
+        filter: 'blur(7px)',
+        pointerEvents: 'none',
+      };
+    }
+    return {
+      opacity: 1,
+      transform: 'translate3d(0, 0, 0)',
+      filter: 'blur(0px)',
+      transition: 'opacity 1s ease-out, transform 1s ease-out, filter 1s ease-out',
+      transitionDelay: `${delayMs}ms`,
+    };
+  };
 
   const handleOAuth = async (provider: 'google' | 'github') => {
     setError(null);
@@ -64,13 +97,18 @@ export function OnboardingGate({
 
       {/* Top minimal chrome: brand wordmark + Dark/Light theme toggle */}
       <header className="pointer-events-auto fixed inset-x-0 top-0 z-20 flex h-16 items-center justify-between px-6 sm:px-10">
-        <span className="font-display text-sm font-semibold tracking-tight text-[#09090b] dark:text-[#FAFAFA]">
+        <span
+          ref={brandRef}
+          className="font-display text-sm font-semibold tracking-tight text-[#09090b] dark:text-[#FAFAFA]"
+        >
           EvoTest
         </span>
-        <AnimatedThemeToggler theme={theme} onToggle={onToggleTheme} size="compact" />
+        <div style={getRevealStyle(0)}>
+          <AnimatedThemeToggler theme={theme} onToggle={onToggleTheme} size="compact" />
+        </div>
       </header>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         {step === 'landing' ? (
           <motion.div
             key="landing"
@@ -80,16 +118,23 @@ export function OnboardingGate({
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 flex max-w-3xl flex-col items-center gap-6 px-6 text-center"
           >
-            <h1 className="font-display max-w-3xl text-4xl font-bold tracking-tight text-[#09090b] dark:text-[#FAFAFA] sm:text-6xl sm:leading-[1.06]">
+            <h1
+              style={getRevealStyle(100)}
+              className="font-display max-w-3xl text-4xl font-bold tracking-tight text-[#09090b] dark:text-[#FAFAFA] sm:text-6xl sm:leading-[1.06]"
+            >
               Verify code before it ships.
             </h1>
 
-            <p className="max-w-xl text-base leading-relaxed text-[#52525B] dark:text-[#A1A1AA] sm:text-lg">
+            <p
+              style={getRevealStyle(200)}
+              className="max-w-xl text-base leading-relaxed text-[#52525B] dark:text-[#A1A1AA] sm:text-lg"
+            >
               Autonomous Security, Code Optimisation, and Functional QA agents working together
               with dual-memory verification and interactive patch review.
             </p>
 
             <button
+              ref={buttonRef}
               type="button"
               onClick={() => setStep('auth')}
               className="mt-2 inline-flex h-12 items-center gap-2.5 rounded-xl bg-[#09090b] px-7 text-sm font-medium text-white transition-all hover:bg-zinc-800 active:scale-[0.98] dark:bg-white dark:text-[#09090b] dark:hover:bg-zinc-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#09090b] dark:focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF9F6] dark:focus-visible:ring-offset-[#09090b]"
@@ -214,6 +259,15 @@ export function OnboardingGate({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {shouldRunIntro && (
+        <IntroSequence
+          brandRef={brandRef}
+          buttonRef={buttonRef}
+          onReveal={() => setRevealed(true)}
+          onDone={onIntroDone}
+        />
+      )}
     </div>
   );
 }

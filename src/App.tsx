@@ -11,6 +11,7 @@ import { MemoryHistoryView } from './components/MemoryHistoryView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { OnboardingGate, type UserSession } from './components/OnboardingGate';
+import { shouldPlayIntro } from './components/IntroSequence';
 import {
   configureActiveFirebase,
   getActiveAuth,
@@ -142,6 +143,10 @@ function createInitialAgentStates(): Record<AgentType | 'orchestrator', AgentPro
 export default function App() {
   // First-visit onboarding session persisted in localStorage
   const [userSession, setUserSession] = useState<UserSession | null>(() => loadStoredUserSession());
+
+  // Startup loading-screen intro: decide ONCE on first render (navigate only, never on reload/back-forward)
+  const [playIntro] = useState(() => userSession === null && shouldPlayIntro());
+  const [introDone, setIntroDone] = useState(!playIntro);
 
   // Active session state — ALWAYS starts fresh on each new session
   const [sessionId, setSessionId] = useState<string>(() => createFreshSessionId());
@@ -1293,6 +1298,9 @@ export default function App() {
         onComplete={handleOnboardingComplete}
         onGoogleLogin={handleGoogleOnboardingLogin}
         onGitHubLogin={handleGitHubOnboardingLogin}
+        playIntro={playIntro}
+        introDone={introDone}
+        onIntroDone={() => setIntroDone(true)}
       />
     );
   }

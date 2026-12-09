@@ -12,10 +12,12 @@
   html {
     font-family: var(--font-sans);
     color-scheme: light;
+    background-color: #FAF9F6;
   }
 
   html.dark {
     color-scheme: dark;
+    background-color: #09090b;
   }
 
   code,
