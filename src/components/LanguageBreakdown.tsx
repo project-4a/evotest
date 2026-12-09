@@ -22,25 +22,25 @@ export function LanguageBreakdown({
 
   if (stats.length === 0) {
     return (
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5">
+      <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2">
-            <Code2 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <Code2 className="w-4 h-4 text-[#52525B] dark:text-[#A1A1AA]" />
+            <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
               Project Language Composition
             </h3>
           </div>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-xs text-[#52525B] dark:text-[#A1A1AA]">
             No project loaded
           </span>
         </div>
 
         <div
           aria-hidden="true"
-          className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800/90 overflow-hidden"
+          className="h-2.5 w-full rounded-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden"
         />
 
-        <p className="mt-4 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+        <p className="mt-4 text-xs text-[#52525B] dark:text-[#A1A1AA] leading-relaxed">
           Language breakdown will appear here automatically once a project is uploaded, showing
           each language&apos;s exact share by lines and files.
         </p>
@@ -51,16 +51,16 @@ export function LanguageBreakdown({
   return (
     <section
       aria-label="Project language composition"
-      className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5"
+      className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3.5">
         <div className="flex items-center gap-2">
-          <Code2 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <Code2 className="w-4 h-4 text-[#52525B] dark:text-[#A1A1AA]" />
+          <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
             Language Composition
           </h3>
         </div>
-        <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+        <div className="text-xs font-mono tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
           {stats.length} {stats.length === 1 ? 'language' : 'languages'} · {files.length}{' '}
           {files.length === 1 ? 'file' : 'files'} · {totalLines.toLocaleString()} lines
         </div>
@@ -70,7 +70,7 @@ export function LanguageBreakdown({
       <div
         role="img"
         aria-label={`Languages used: ${stats.map((s) => `${s.name} ${s.percentage.toFixed(1)}%`).join(', ')}`}
-        className="h-3 w-full rounded-full overflow-hidden flex gap-0.5 bg-slate-100 dark:bg-slate-800"
+        className="h-3 w-full rounded-full overflow-hidden flex gap-0.5 bg-black/[0.06] dark:bg-white/[0.08]"
       >
         {stats.map((lang) => {
           const isDimmed = hoveredKey !== null && hoveredKey !== lang.key;
@@ -105,8 +105,10 @@ export function LanguageBreakdown({
               key={lang.key}
               onMouseEnter={() => setHoveredKey(lang.key)}
               onMouseLeave={() => setHoveredKey(null)}
-              className={`flex items-center justify-between gap-3 py-1.5 px-2.5 rounded-md transition-colors duration-150 ${
-                isActive ? 'bg-slate-100/90 dark:bg-slate-800/70' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+              className={`flex items-center justify-between gap-3 py-1.5 px-2.5 rounded-lg transition-colors duration-150 ${
+                isActive
+                  ? 'bg-black/[0.06] dark:bg-white/10'
+                  : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.05]'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -116,16 +118,16 @@ export function LanguageBreakdown({
                   style={{ backgroundColor: lang.color }}
                 />
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  <div className="text-xs font-semibold text-[#09090b] dark:text-[#FAFAFA] truncate">
                     {lang.name}
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  <div className="text-[11px] font-mono tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
                     {lang.lines.toLocaleString()} {lang.lines === 1 ? 'line' : 'lines'} ·{' '}
                     {lang.files} {lang.files === 1 ? 'file' : 'files'}
                   </div>
                 </div>
               </div>
-              <div className="font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100 shrink-0">
+              <div className="font-mono text-xs font-semibold tabular-nums text-[#09090b] dark:text-[#FAFAFA] shrink-0">
                 {lang.percentage.toFixed(1)}%
               </div>
             </div>

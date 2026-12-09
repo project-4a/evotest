@@ -1,5 +1,5 @@
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
+import { getAuth, GithubAuthProvider, GoogleAuthProvider, type Auth } from 'firebase/auth';
 import {
   doc,
   getDocFromServer,
@@ -31,6 +31,7 @@ export const db = defaultDb;
 export const auth = defaultAuth;
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+export const githubProvider = new GithubAuthProvider();
 
 export function getDefaultFirebaseProjectId(): string {
   return firebaseConfig.projectId;

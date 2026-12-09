@@ -23,8 +23,8 @@ const SEVERITY_TEXT: Record<Severity, string> = {
   critical: 'text-red-700 dark:text-red-400 font-semibold',
   high: 'text-orange-700 dark:text-orange-400 font-semibold',
   medium: 'text-amber-700 dark:text-amber-400 font-medium',
-  low: 'text-blue-700 dark:text-blue-400 font-medium',
-  info: 'text-slate-600 dark:text-slate-400',
+  low: 'text-[#09090b] dark:text-[#FAFAFA] font-medium',
+  info: 'text-[#52525B] dark:text-[#A1A1AA]',
 };
 
 export function ReportsView({
@@ -38,12 +38,12 @@ export function ReportsView({
   if (!project || findings.length === 0) {
     return (
       <div className="max-w-4xl mx-auto px-6 py-10">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-8 text-center">
-          <FileText className="w-7 h-7 text-slate-400 mx-auto mb-3" />
-          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+        <div className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-8 text-center">
+          <FileText className="w-7 h-7 text-[#52525B] dark:text-[#A1A1AA] mx-auto mb-3" />
+          <h2 className="font-display text-base font-semibold text-[#09090b] dark:text-[#FAFAFA]">
             No Bug Report Available Yet
           </h2>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+          <p className="mt-2 text-sm text-[#52525B] dark:text-[#A1A1AA] max-w-md mx-auto">
             Complete a multi-agent testing run on an imported project to generate and download a
             structured bug report in Markdown, HTML, CSV, or JSON format.
           </p>
@@ -61,12 +61,12 @@ export function ReportsView({
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-black/[0.08] dark:border-white/10">
         <div>
-          <h2 className="font-display text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-xl font-bold text-[#09090b] dark:text-[#FAFAFA]">
             Bug Report · {project.name}
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+          <p className="text-xs text-[#52525B] dark:text-[#A1A1AA] mt-1 font-mono tabular-nums">
             {findings.length} verified bugs ·{' '}
             {findings.filter((f) => f.patchStatus === 'applied').length} patches applied ·{' '}
             {conflicts.length} conflicts resolved
@@ -77,7 +77,7 @@ export function ReportsView({
           <button
             type="button"
             onClick={() => onDownloadBugReport('markdown')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#09090b] hover:bg-zinc-800 dark:bg-white dark:text-[#09090b] dark:hover:bg-zinc-200 rounded-lg transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             Download Bug Report (.md)
@@ -85,7 +85,7 @@ export function ReportsView({
           <button
             type="button"
             onClick={() => onDownloadBugReport('html')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white dark:bg-[#111113] border border-black/10 dark:border-white/15 rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/10 transition-colors whitespace-nowrap"
           >
             <FileCode2 className="w-3.5 h-3.5" />
             HTML (.html)
@@ -93,7 +93,7 @@ export function ReportsView({
           <button
             type="button"
             onClick={() => onDownloadBugReport('csv')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white dark:bg-[#111113] border border-black/10 dark:border-white/15 rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/10 transition-colors whitespace-nowrap"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             CSV (.csv)
@@ -101,7 +101,7 @@ export function ReportsView({
           <button
             type="button"
             onClick={() => onDownloadBugReport('json')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white dark:bg-[#111113] border border-black/10 dark:border-white/15 rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/10 transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             JSON (.json)
@@ -110,11 +110,11 @@ export function ReportsView({
       </div>
 
       {analysisSummary && (
-        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5">
-          <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
+        <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-5">
+          <h3 className="text-xs font-semibold text-[#52525B] dark:text-[#A1A1AA] mb-2">
             Executive Verification Summary
           </h3>
-          <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+          <p className="text-sm text-[#09090b] dark:text-[#FAFAFA] leading-relaxed">
             {analysisSummary}
           </p>
         </section>
@@ -122,16 +122,16 @@ export function ReportsView({
 
       {files.length > 0 && <LanguageBreakdown files={files} />}
 
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+      <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-black/[0.08] dark:border-white/10">
+          <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
             Agent & Severity Breakdown
           </h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+              <tr className="border-b border-black/[0.08] dark:border-white/10 text-[#52525B] dark:text-[#A1A1AA] bg-black/[0.02] dark:bg-white/[0.02]">
                 <th className="py-2.5 px-5 font-medium">Verification Agent</th>
                 {severities.map((sev) => (
                   <th key={sev} className="py-2.5 px-4 font-medium text-right capitalize">
@@ -141,13 +141,13 @@ export function ReportsView({
                 <th className="py-2.5 px-5 font-medium text-right">Applied</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
               {agents.map((agent) => {
                 const agentFindings = findings.filter((f) => f.agent === agent.id);
                 const applied = agentFindings.filter((f) => f.patchStatus === 'applied').length;
                 return (
-                  <tr key={agent.id}>
-                    <td className="py-3 px-5 font-medium text-slate-900 dark:text-slate-100">
+                  <tr key={agent.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">
+                    <td className="py-3 px-5 font-medium text-[#09090b] dark:text-[#FAFAFA]">
                       {agent.label}
                     </td>
                     {severities.map((sev) => {
@@ -155,7 +155,7 @@ export function ReportsView({
                       return (
                         <td
                           key={sev}
-                          className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300"
+                          className="py-3 px-4 text-right font-mono tabular-nums text-[#09090b] dark:text-[#FAFAFA]"
                         >
                           {count}
                         </td>
@@ -172,26 +172,26 @@ export function ReportsView({
         </div>
       </section>
 
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+      <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-black/[0.08] dark:border-white/10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <Bug className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <Bug className="w-4 h-4 text-[#52525B] dark:text-[#A1A1AA]" />
+            <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
               Detailed Bug Entries ({findings.length})
             </h3>
           </div>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-xs text-[#52525B] dark:text-[#A1A1AA]">
             Included verbatim in downloaded reports
           </span>
         </div>
 
-        <div className="divide-y divide-slate-200 dark:divide-slate-800">
+        <div className="divide-y divide-black/[0.08] dark:divide-white/10">
           {findings.map((f) => (
             <article key={f.id} className="p-5 space-y-2.5 text-xs">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="font-mono text-slate-500 dark:text-slate-400">{f.issueCode}</span>
-                  <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <span className="font-mono text-[#52525B] dark:text-[#A1A1AA]">{f.issueCode}</span>
+                  <h4 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                     {f.title}
                   </h4>
                 </div>
@@ -200,7 +200,7 @@ export function ReportsView({
                 </span>
               </div>
 
-              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="font-mono text-[11px] text-[#52525B] dark:text-[#A1A1AA]">
                 {f.filePath}:L{f.startLine}–L{f.endLine} ·{' '}
                 <span className="font-sans capitalize">
                   {f.agent === 'green' ? 'Green Computing' : f.agent === 'qa' ? 'Functional QA' : 'Security'}
@@ -208,26 +208,26 @@ export function ReportsView({
                 · <span className="font-sans capitalize">{f.patchStatus.replace('_', ' ')}</span>
               </div>
 
-              <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+              <p className="text-[#09090b] dark:text-[#FAFAFA] leading-relaxed">
                 {f.description}
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">Impact: </span>
-                  <span className="text-slate-600 dark:text-slate-400">{f.impact}</span>
+                  <span className="font-semibold text-[#09090b] dark:text-[#FAFAFA]">Impact: </span>
+                  <span className="text-[#52525B] dark:text-[#A1A1AA]">{f.impact}</span>
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  <span className="font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                     Recommendation:{' '}
                   </span>
-                  <span className="text-slate-600 dark:text-slate-400">{f.recommendation}</span>
+                  <span className="text-[#52525B] dark:text-[#A1A1AA]">{f.recommendation}</span>
                 </div>
               </div>
 
               {f.reproductionSteps && (
-                <div className="text-slate-600 dark:text-slate-400">
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                <div className="text-[#52525B] dark:text-[#A1A1AA]">
+                  <span className="font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                     Reproduction:{' '}
                   </span>
                   {f.reproductionSteps}
@@ -238,16 +238,16 @@ export function ReportsView({
         </div>
       </section>
 
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+      <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-black/[0.08] dark:border-white/10">
+          <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
             Patch Decision Audit Log
           </h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+              <tr className="border-b border-black/[0.08] dark:border-white/10 text-[#52525B] dark:text-[#A1A1AA] bg-black/[0.02] dark:bg-white/[0.02]">
                 <th className="py-2.5 px-5 font-medium">ID</th>
                 <th className="py-2.5 px-4 font-medium">Issue</th>
                 <th className="py-2.5 px-4 font-medium">File</th>
@@ -255,22 +255,22 @@ export function ReportsView({
                 <th className="py-2.5 px-5 font-medium">Validation Notes</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
               {findings.map((f) => (
-                <tr key={f.id}>
-                  <td className="py-2.5 px-5 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                <tr key={f.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">
+                  <td className="py-2.5 px-5 font-mono text-[#52525B] dark:text-[#A1A1AA] whitespace-nowrap">
                     {f.issueCode}
                   </td>
-                  <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">
+                  <td className="py-2.5 px-4 font-medium text-[#09090b] dark:text-[#FAFAFA]">
                     {f.title}
                   </td>
-                  <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                  <td className="py-2.5 px-4 font-mono text-[#52525B] dark:text-[#A1A1AA] whitespace-nowrap">
                     {f.filePath}:{f.startLine}
                   </td>
-                  <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                  <td className="py-2.5 px-4 capitalize text-[#09090b] dark:text-[#FAFAFA] whitespace-nowrap">
                     {f.patchStatus.replace('_', ' ')}
                   </td>
-                  <td className="py-2.5 px-5 text-slate-500 dark:text-slate-400">
+                  <td className="py-2.5 px-5 text-[#52525B] dark:text-[#A1A1AA]">
                     {f.validationNotes || 'Awaiting developer decision'}
                   </td>
                 </tr>

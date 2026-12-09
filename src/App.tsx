@@ -10,10 +10,12 @@ import { PatchReviewModal } from './components/PatchReviewModal';
 import { MemoryHistoryView } from './components/MemoryHistoryView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
+import { OnboardingGate, type UserSession } from './components/OnboardingGate';
 import {
   configureActiveFirebase,
   getActiveAuth,
   getDefaultFirebaseProjectId,
+  githubProvider,
   googleProvider,
   testFirestoreConnection,
 } from './lib/firebase';
@@ -75,6 +77,31 @@ import type {
   WorkspaceSection,
 } from './types/evotest';
 
+const USER_SESSION_STORAGE_KEY = 'evotest_user_session_v1';
+
+function loadStoredUserSession(): UserSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(USER_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UserSession>;
+    if (
+      (parsed.mode === 'google' || parsed.mode === 'github' || parsed.mode === 'guest') &&
+      typeof parsed.name === 'string' &&
+      parsed.name.trim().length > 0
+    ) {
+      return {
+        mode: parsed.mode,
+        name: parsed.name,
+        email: typeof parsed.email === 'string' ? parsed.email : undefined,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function createFreshSessionId(): string {
   return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -113,6 +140,9 @@ function createInitialAgentStates(): Record<AgentType | 'orchestrator', AgentPro
 }
 
 export default function App() {
+  // First-visit onboarding session persisted in localStorage
+  const [userSession, setUserSession] = useState<UserSession | null>(() => loadStoredUserSession());
+
   // Active session state — ALWAYS starts fresh on each new session
   const [sessionId, setSessionId] = useState<string>(() => createFreshSessionId());
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('overview');
@@ -171,9 +201,9 @@ export default function App() {
   );
   const [cloudError, setCloudError] = useState<string | null>(null);
 
-  // Preferences & backend health (remember local theme smoothly across visits)
+  // Preferences & backend health (default to deep-black monochrome dark mode)
   const [preferences, setPreferences] = useState<UserPreferences>(() => {
-    let savedTheme: 'light' | 'dark' = 'light';
+    let savedTheme: 'light' | 'dark' = 'dark';
     if (typeof window !== 'undefined') {
       const stored = window.localStorage.getItem('evotest_theme_v1');
       if (stored === 'dark' || stored === 'light') {
@@ -447,6 +477,41 @@ export default function App() {
     };
   }, [backendReady, backendRevision, authReady, uid, memoryBackend.mode]);
 
+  const handleOnboardingComplete = useCallback((nextSession: UserSession) => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(USER_SESSION_STORAGE_KEY, JSON.stringify(nextSession));
+    }
+    setUserSession(nextSession);
+  }, []);
+
+  const handleGoogleOnboardingLogin = async () => {
+    setCloudError(null);
+    const result = await signInWithPopup(getActiveAuth(), googleProvider);
+    const nextSession: UserSession = {
+      mode: 'google',
+      name: result.user.displayName || result.user.email || 'Google User',
+      email: result.user.email || undefined,
+    };
+    handleOnboardingComplete(nextSession);
+    showToast(
+      memoryBackend.mode === 'custom_firebase'
+        ? `Signed in to ${memoryBackend.customFirebase?.projectId}.`
+        : 'Signed in with Google — cloud sync enabled.'
+    );
+  };
+
+  const handleGitHubOnboardingLogin = async () => {
+    setCloudError(null);
+    const result = await signInWithPopup(getActiveAuth(), githubProvider);
+    const nextSession: UserSession = {
+      mode: 'github',
+      name: result.user.displayName || result.user.email || 'GitHub User',
+      email: result.user.email || undefined,
+    };
+    handleOnboardingComplete(nextSession);
+    showToast('Signed in with GitHub — cloud sync enabled.');
+  };
+
   const handleSignIn = async () => {
     if (memoryBackend.mode === 'company_api') {
       navigateTo('settings', null);
@@ -454,7 +519,12 @@ export default function App() {
     }
     setCloudError(null);
     try {
-      await signInWithPopup(getActiveAuth(), googleProvider);
+      const result = await signInWithPopup(getActiveAuth(), googleProvider);
+      handleOnboardingComplete({
+        mode: 'google',
+        name: result.user.displayName || result.user.email || 'Google User',
+        email: result.user.email || undefined,
+      });
       showToast(
         memoryBackend.mode === 'custom_firebase'
           ? `Signed in to ${memoryBackend.customFirebase?.projectId}.`
@@ -469,31 +539,48 @@ export default function App() {
 
   const handleSignOut = async () => {
     try {
-      await signOut(getActiveAuth());
-      showToast('Signed out of cloud sync.');
+      if (cloudUser) {
+        await signOut(getActiveAuth());
+      }
     } catch (err) {
       setCloudError(err instanceof Error ? err.message : 'Sign-out failed.');
-    }
-  };
-
-  const handleUpdatePreferences = async (next: UserPreferences) => {
-    setPreferences(next);
-    if (cloudUser && memoryBackend.mode !== 'company_api') {
-      try {
-        setCloudSyncStatus('syncing');
-        await saveUserPreferencesToCloud(cloudUser.uid, next);
-        setCloudSyncStatus('synced');
-      } catch (err) {
-        setCloudSyncStatus('error');
-        setCloudError(err instanceof Error ? err.message : 'Failed to save preferences.');
+    } finally {
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem(USER_SESSION_STORAGE_KEY);
       }
+      setUserSession(null);
     }
   };
 
-  const handleToggleTheme = () => {
-    const nextTheme = preferences.theme === 'dark' ? 'light' : 'dark';
-    handleUpdatePreferences({ ...preferences, theme: nextTheme });
-  };
+  const handleUpdatePreferences = useCallback(
+    async (next: UserPreferences) => {
+      setPreferences(next);
+      if (cloudUser && memoryBackend.mode !== 'company_api') {
+        try {
+          await saveUserPreferencesToCloud(cloudUser.uid, next);
+        } catch (err) {
+          setCloudError(err instanceof Error ? err.message : 'Failed to save preferences.');
+        }
+      }
+    },
+    [cloudUser, memoryBackend.mode]
+  );
+
+  const handleToggleTheme = useCallback(() => {
+    setPreferences((prev) => {
+      const nextTheme: 'light' | 'dark' = prev.theme === 'dark' ? 'light' : 'dark';
+      const next: UserPreferences = { ...prev, theme: nextTheme };
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('evotest_theme_v1', nextTheme);
+      }
+      if (cloudUser && memoryBackend.mode !== 'company_api') {
+        saveUserPreferencesToCloud(cloudUser.uid, next).catch((err) => {
+          setCloudError(err instanceof Error ? err.message : 'Failed to save preferences.');
+        });
+      }
+      return next;
+    });
+  }, [cloudUser, memoryBackend.mode]);
 
   const handleSaveMemoryBackend = async (next: MemoryBackendConfig) => {
     saveMemoryBackendConfig(next);
@@ -1198,8 +1285,20 @@ export default function App() {
           ? 'qa'
           : 'all';
 
+  if (!userSession) {
+    return (
+      <OnboardingGate
+        theme={preferences.theme}
+        onToggleTheme={handleToggleTheme}
+        onComplete={handleOnboardingComplete}
+        onGoogleLogin={handleGoogleOnboardingLogin}
+        onGitHubLogin={handleGitHubOnboardingLogin}
+      />
+    );
+  }
+
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#0B0F17] text-[#0F172A] dark:text-[#F1F5F9]">
+    <div className="min-h-screen flex bg-[#FAF9F6] dark:bg-[#09090b] text-[#09090b] dark:text-[#FAFAFA]">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={(sec) => {
@@ -1228,6 +1327,7 @@ export default function App() {
               navigateTo('projects', null);
             }
           }}
+          userSession={userSession}
           cloudUser={
             cloudUser
               ? { email: cloudUser.email, displayName: cloudUser.displayName }
@@ -1237,13 +1337,14 @@ export default function App() {
           memoryBackendMode={memoryBackend.mode}
           memoryBackendShortLabel={backendMeta.shortLabel}
           onSignIn={handleSignIn}
+          onSignOut={handleSignOut}
           onOpenSettings={() => navigateTo('settings', null)}
           onOpenMobileNav={() => setMobileNavOpen(true)}
         />
 
         {pendingTeamInvite && (
-          <div className="px-4 lg:px-6 py-3 bg-blue-50 dark:bg-blue-950/40 border-b border-blue-200 dark:border-blue-900/70 flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs text-blue-900 dark:text-blue-200">
+          <div className="px-4 lg:px-6 py-3 bg-zinc-100 dark:bg-[#111113] border-b border-black/[0.08] dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-[#09090b] dark:text-[#FAFAFA]">
               <span className="font-semibold">Team Memory Setup Ready:</span> Connect this browser
               to{' '}
               <span className="font-mono font-semibold">
@@ -1262,7 +1363,7 @@ export default function App() {
                   }
                   handleSaveMemoryBackend(invite);
                 }}
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors"
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-[#09090b] hover:bg-zinc-800 dark:bg-white dark:text-[#09090b] dark:hover:bg-zinc-200 rounded-lg transition-colors"
               >
                 Connect in 1 Click
               </button>
@@ -1274,7 +1375,7 @@ export default function App() {
                     window.history.replaceState(null, '', window.location.pathname + window.location.search);
                   }
                 }}
-                className="px-3 py-1.5 text-xs font-medium text-blue-800 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-md transition-colors"
+                className="px-3 py-1.5 text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090b] dark:hover:text-[#FAFAFA] hover:bg-black/[0.05] dark:hover:bg-white/10 rounded-lg transition-colors"
               >
                 Dismiss
               </button>
@@ -1426,7 +1527,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 max-w-sm px-4 py-2.5 text-xs font-medium text-white bg-slate-900 dark:bg-slate-800 border border-slate-700 rounded-md shadow-md"
+          className="fixed bottom-5 right-5 z-50 max-w-sm px-4 py-2.5 text-xs font-medium text-white dark:text-[#09090b] bg-[#09090b] dark:bg-white border border-black/10 dark:border-white/20 rounded-xl shadow-lg backdrop-blur-xl"
         >
           {toastMessage}
         </div>

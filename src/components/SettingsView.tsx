@@ -213,14 +213,14 @@ export function SettingsView({
   return (
     <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
       {/* Memory Storage & Sync — 1-Step Instant Connect */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-6 space-y-5">
+      <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Database className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <h2 className="font-display text-base font-semibold text-[#09090b] dark:text-[#FAFAFA] flex items-center gap-2">
+              <Database className="w-4 h-4 text-[#09090b] dark:text-[#FAFAFA]" />
               Memory Storage &amp; Cloud Sync
             </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
+            <p className="mt-1 text-xs text-[#52525B] dark:text-[#A1A1AA] leading-relaxed max-w-2xl">
               Use the built-in cloud with 1-click Google sign-in, or connect your own Firebase /
               company database by dropping a single file or pasting your config.
             </p>
@@ -228,26 +228,26 @@ export function SettingsView({
         </div>
 
         {/* Current Active Store Banner */}
-        <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="p-4 rounded-xl bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-white dark:bg-[#111113] border border-black/10 dark:border-white/15 flex items-center justify-center shrink-0">
                 {memoryBackend.mode === 'custom_firebase' ? (
                   <Flame className="w-4 h-4 text-amber-500" />
                 ) : memoryBackend.mode === 'company_api' ? (
-                  <Database className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <Database className="w-4 h-4 text-[#09090b] dark:text-[#FAFAFA]" />
                 ) : (
-                  <Cloud className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <Cloud className="w-4 h-4 text-[#09090b] dark:text-[#FAFAFA]" />
                 )}
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <div className="text-xs font-semibold text-[#09090b] dark:text-[#FAFAFA] flex items-center gap-2">
                   <span>{activeMeta.title}</span>
                   <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
                     ACTIVE
                   </span>
                 </div>
-                <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                <div className="text-xs font-mono text-[#52525B] dark:text-[#A1A1AA] truncate">
                   {activeMeta.subtitle}
                   {memoryBackend.mode === 'company_api' &&
                     ` · workspace: ${memoryBackend.companyDb?.workspaceId || 'default'}`}
@@ -263,7 +263,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={onRefreshCompanyDb}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white hover:bg-black/[0.04] dark:bg-[#111113] dark:hover:bg-white/10 border border-black/10 dark:border-white/15 rounded-lg transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     Pull Latest
@@ -271,7 +271,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={onForceSync}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#09090b] hover:bg-zinc-800 dark:bg-white dark:text-[#09090b] dark:hover:bg-zinc-200 rounded-lg transition-colors"
                   >
                     Sync Session
                   </button>
@@ -281,7 +281,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={onForceSync}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white hover:bg-black/[0.04] dark:bg-[#111113] dark:hover:bg-white/10 border border-black/10 dark:border-white/15 rounded-lg transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     Sync Now
@@ -289,7 +289,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={onSignOut}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 border border-red-200 dark:border-red-900/60 rounded-md transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 border border-red-200 dark:border-red-900/60 rounded-lg transition-colors"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     Sign Out
@@ -299,7 +299,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onSignIn}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#09090b] hover:bg-zinc-800 dark:bg-white dark:text-[#09090b] dark:hover:bg-zinc-200 rounded-lg transition-colors"
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   Sign in with Google
@@ -309,7 +309,7 @@ export function SettingsView({
           </div>
 
           {cloudUser && memoryBackend.mode !== 'company_api' && (
-            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div className="text-[11px] font-mono text-[#52525B] dark:text-[#A1A1AA] pt-2 border-t border-black/[0.08] dark:border-white/10 flex items-center justify-between gap-2">
               <span>Signed in as {cloudUser.email}</span>
               <span>status: {cloudSyncStatus}</span>
             </div>
@@ -317,15 +317,15 @@ export function SettingsView({
 
           {/* 1-Click Team Sharing Bar when using Own Firebase or Company DB */}
           {isCustomActive && (
-            <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="pt-2.5 border-t border-black/[0.08] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">
                 Onboarding teammates? Share a 1-click setup link so nobody has to configure it again.
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleCopyTeamLink}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 hover:bg-blue-100 dark:bg-blue-500/15 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-800 rounded-md transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-white bg-[#09090b] hover:bg-zinc-800 dark:bg-white dark:text-[#09090b] dark:hover:bg-zinc-200 rounded-lg transition-colors"
                 >
                   {copiedInvite ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
                   {copiedInvite ? 'Copied Link' : 'Copy Team Link'}
@@ -333,7 +333,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={handleDownloadConfigFile}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white hover:bg-black/[0.04] dark:bg-[#111113] dark:hover:bg-white/10 border border-black/10 dark:border-white/15 rounded-lg transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Export File
@@ -344,7 +344,7 @@ export function SettingsView({
                     setFeedback(null);
                     onResetMemoryBackend();
                   }}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 rounded-md transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090b] dark:hover:text-[#FAFAFA] border border-black/10 dark:border-white/15 rounded-lg transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Use Default
@@ -355,7 +355,7 @@ export function SettingsView({
         </div>
 
         {cloudError && (
-          <div className="p-3 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 rounded-md">
+          <div className="p-3 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 rounded-lg">
             {cloudError}
           </div>
         )}
@@ -363,7 +363,7 @@ export function SettingsView({
         {feedback && (
           <div
             role="status"
-            className={`p-3 text-xs rounded-md border flex items-start gap-2 ${
+            className={`p-3 text-xs rounded-lg border flex items-start gap-2 ${
               feedback.ok
                 ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300'
                 : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300'
@@ -382,10 +382,10 @@ export function SettingsView({
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                 Connect Your Own Firebase or Company Database
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
                 Just drop your <code className="font-mono">.env</code> /{' '}
                 <code className="font-mono">firebase-config.json</code> or paste anything below —
                 we auto-detect it for you.
@@ -394,7 +394,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white hover:bg-black/[0.04] dark:bg-[#111113] dark:hover:bg-white/10 border border-black/10 dark:border-white/15 rounded-lg transition-colors whitespace-nowrap"
             >
               <FileUp className="w-3.5 h-3.5" />
               Choose File (.env / .json)
@@ -420,10 +420,10 @@ export function SettingsView({
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`rounded-lg border-2 border-dashed transition-colors ${
+            className={`rounded-xl border-2 border-dashed transition-colors ${
               isDragging
-                ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-500/10'
-                : 'border-slate-200 dark:border-slate-700/90 bg-slate-50/40 dark:bg-slate-900/40'
+                ? 'border-[#09090b] dark:border-white bg-black/[0.04] dark:bg-white/[0.06]'
+                : 'border-black/15 dark:border-white/15 bg-[#FAF9F6] dark:bg-[#09090b]'
             }`}
           >
             <textarea
@@ -436,14 +436,14 @@ export function SettingsView({
                 setFeedback(null);
               }}
               placeholder="Paste Firebase snippet, .env lines, team invite link, or https://memory.company.com/api — or drag & drop a config file here..."
-              className="w-full p-3.5 text-xs font-mono bg-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none resize-y"
+              className="w-full p-3.5 text-xs font-mono bg-transparent text-[#09090b] dark:text-[#FAFAFA] placeholder:text-[#52525B] dark:placeholder:text-[#A1A1AA] focus:outline-none resize-y"
             />
           </div>
 
           {/* Instant Live Auto-Detection Result */}
           {detected && (
             <div
-              className={`p-3.5 rounded-lg border space-y-3 ${
+              className={`p-3.5 rounded-xl border space-y-3 ${
                 detected.ok
                   ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/60'
                   : 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
@@ -456,13 +456,13 @@ export function SettingsView({
                       {detected.kind === 'custom_firebase' ? (
                         <Flame className="w-4 h-4 text-amber-500 shrink-0" />
                       ) : (
-                        <Database className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                        <Database className="w-4 h-4 text-[#09090b] dark:text-[#FAFAFA] shrink-0" />
                       )}
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        <div className="text-xs font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                           Ready to connect: {detected.label}
                         </div>
-                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                        <div className="text-[11px] font-mono text-[#52525B] dark:text-[#A1A1AA] truncate">
                           {detected.detail}
                         </div>
                       </div>
@@ -472,7 +472,7 @@ export function SettingsView({
                       type="button"
                       disabled={connecting}
                       onClick={handleInstantConnect}
-                      className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-md transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-[#09090b] hover:bg-zinc-800 dark:bg-white dark:text-[#09090b] dark:hover:bg-zinc-200 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
                     >
                       {connecting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                       {connecting ? 'Connecting...' : 'Connect Now'}
@@ -490,13 +490,13 @@ export function SettingsView({
                           placeholder="Optional Bearer API token (if your endpoint requires auth)"
                           autoComplete="off"
                           aria-label="Optional Bearer API token"
-                          className="w-full pl-3 pr-9 py-1.5 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full pl-3 pr-9 py-1.5 text-xs font-mono bg-white dark:bg-[#111113] border border-black/15 dark:border-white/15 rounded-lg text-[#09090b] dark:text-[#FAFAFA] focus:outline-none focus:ring-2 focus:ring-[#09090b] dark:focus:ring-white"
                         />
                         <button
                           type="button"
                           onClick={() => setShowInlineToken((prev) => !prev)}
                           aria-label={showInlineToken ? 'Hide token' : 'Show token'}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#52525B] hover:text-[#09090b] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA]"
                         >
                           {showInlineToken ? (
                             <EyeOff className="w-3.5 h-3.5" />
@@ -505,12 +505,12 @@ export function SettingsView({
                           )}
                         </button>
                       </div>
-                      <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[#52525B] dark:text-[#A1A1AA] cursor-pointer select-none">
                         <input
                           type="checkbox"
                           checked={rememberToken}
                           onChange={(e) => setRememberToken(e.target.checked)}
-                          className="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                          className="rounded border-black/20 dark:border-white/20 text-[#09090b] focus:ring-[#09090b] dark:focus:ring-white"
                         />
                         Remember token
                       </label>
@@ -524,16 +524,16 @@ export function SettingsView({
           )}
 
           {/* Capsule selector + expandable vertical arrow-down steps */}
-          <div className="p-4 rounded-lg bg-slate-50/70 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 space-y-3.5">
+          <div className="p-4 rounded-xl bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <span className="text-xs font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                 Where to find your file or config
               </span>
               <a
                 href="https://console.firebase.google.com/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#09090b] hover:opacity-75 dark:text-[#FAFAFA] dark:hover:opacity-80 underline underline-offset-2"
               >
                 Open Firebase Console
                 <ExternalLink className="w-3 h-3" />
@@ -545,14 +545,12 @@ export function SettingsView({
                 id: 'firebase' | 'env' | 'team';
                 label: string;
                 icon: React.ComponentType<{ className?: string }>;
-                iconColor: string;
                 steps: Array<{ title: string; detail: string }>;
               }> = [
                 {
                   id: 'firebase',
                   label: 'Firebase',
                   icon: Flame,
-                  iconColor: 'text-amber-500',
                   steps: [
                     { title: 'Open Firebase Console', detail: 'Select your project at console.firebase.google.com' },
                     { title: 'Open Project Settings', detail: 'Click the gear icon (⚙) in the top-left sidebar → Project settings' },
@@ -565,7 +563,6 @@ export function SettingsView({
                   id: 'env',
                   label: '.env File',
                   icon: FileCode2,
-                  iconColor: 'text-emerald-600 dark:text-emerald-400',
                   steps: [
                     { title: 'Open your project folder', detail: 'Navigate to the root directory of your repository' },
                     { title: 'Locate .env or .env.local', detail: 'Contains FIREBASE_API_KEY / PROJECT_ID / APP_ID or EVOTEST_DB_URL' },
@@ -576,7 +573,6 @@ export function SettingsView({
                   id: 'team',
                   label: 'Team Link',
                   icon: Link2,
-                  iconColor: 'text-blue-600 dark:text-blue-400',
                   steps: [
                     { title: 'Ask a connected teammate', detail: 'Any teammate already connected to your company memory store' },
                     { title: 'Copy Team Link', detail: 'They open Settings and click Copy Team Link (secrets are never included)' },
@@ -600,19 +596,25 @@ export function SettingsView({
                           type="button"
                           aria-expanded={isOpen}
                           onClick={() => setActiveGuide((prev) => (prev === guide.id ? null : guide.id))}
-                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#09090b] dark:focus-visible:ring-white ${
                             isOpen
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                              : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'
+                              ? 'bg-[#09090b] text-white border-[#09090b] dark:bg-white dark:text-[#09090b] dark:border-white shadow-xs'
+                              : 'bg-white dark:bg-[#111113] text-[#09090b] dark:text-[#FAFAFA] border-black/10 dark:border-white/15 hover:bg-black/[0.04] dark:hover:bg-white/10'
                           }`}
                         >
                           <Icon
-                            className={`w-3.5 h-3.5 shrink-0 ${isOpen ? 'text-white' : guide.iconColor}`}
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              isOpen
+                                ? 'text-white dark:text-[#09090b]'
+                                : 'text-[#52525B] dark:text-[#A1A1AA]'
+                            }`}
                           />
                           <span>{guide.label}</span>
                           <ChevronDown
                             className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                              isOpen ? 'rotate-180 text-white/90' : 'text-slate-400 dark:text-slate-500'
+                              isOpen
+                                ? 'rotate-180 text-white/90 dark:text-[#09090b]/90'
+                                : 'text-[#52525B] dark:text-[#A1A1AA]'
                             }`}
                           />
                         </button>
@@ -633,22 +635,22 @@ export function SettingsView({
                         <div className="pt-2 flex flex-col items-stretch">
                           {selectedGuide.steps.map((step, idx) => (
                             <React.Fragment key={step.title}>
-                              <div className="flex items-start gap-3 px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#0F1420] border border-slate-200/90 dark:border-slate-800">
-                                <span className="w-5 h-5 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80 text-[11px] font-mono font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                              <div className="flex items-start gap-3 px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10">
+                                <span className="w-5 h-5 rounded-full bg-black/[0.05] dark:bg-white/10 text-[#09090b] dark:text-[#FAFAFA] border border-black/10 dark:border-white/15 text-[11px] font-mono font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                                   {idx + 1}
                                 </span>
                                 <div className="min-w-0">
-                                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                  <div className="text-xs font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                                     {step.title}
                                   </div>
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                                  <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA] mt-0.5 leading-relaxed">
                                     {step.detail}
                                   </div>
                                 </div>
                               </div>
                               {idx < selectedGuide.steps.length - 1 && (
                                 <div className="flex justify-start pl-[22px] py-1" aria-hidden="true">
-                                  <ArrowDown className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                                  <ArrowDown className="w-3.5 h-3.5 text-[#52525B] dark:text-[#A1A1AA]" />
                                 </div>
                               )}
                             </React.Fragment>
@@ -667,7 +669,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => setShowApiContract((prev) => !prev)}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#52525B] hover:text-[#09090b] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA] transition-colors"
             >
               {showApiContract ? (
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -678,21 +680,21 @@ export function SettingsView({
             </button>
 
             {showApiContract && (
-              <div className="mt-2 p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-600 dark:text-slate-300 space-y-2">
+              <div className="mt-2 p-3.5 rounded-lg bg-[#FAF9F6] dark:bg-[#09090b] border border-black/[0.08] dark:border-white/10 text-[11px] font-mono text-[#52525B] dark:text-[#A1A1AA] space-y-2">
                 <div className="space-y-1">
-                  <div className="font-sans font-semibold text-slate-700 dark:text-slate-200">
+                  <div className="font-sans font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                     REST Endpoints (PostgreSQL / MongoDB / Supabase)
                   </div>
                   <div><span className="text-emerald-600 dark:text-emerald-400">GET</span>    /health          → {'{ "ok": true }'}</div>
                   <div><span className="text-emerald-600 dark:text-emerald-400">GET</span>    /sessions        → {'{ "sessions": CloudSessionSummary[] }'}</div>
                   <div><span className="text-emerald-600 dark:text-emerald-400">GET</span>    /sessions/:id    → {'{ "session", "files", "findings" }'}</div>
-                  <div><span className="text-blue-600 dark:text-blue-400">PUT</span>    /sessions/:id    → Upsert session, files &amp; findings</div>
+                  <div><span className="text-[#09090b] dark:text-[#FAFAFA] font-semibold">PUT</span>    /sessions/:id    → Upsert session, files &amp; findings</div>
                   <div><span className="text-red-600 dark:text-red-400">DELETE</span> /sessions/:id    → Delete session</div>
                   <div><span className="text-emerald-600 dark:text-emerald-400">GET</span>    /ltm             → {'{ "experiences": LtmExperience[] }'}</div>
-                  <div><span className="text-blue-600 dark:text-blue-400">POST</span>   /ltm             → Append RL experience</div>
+                  <div><span className="text-[#09090b] dark:text-[#FAFAFA] font-semibold">POST</span>   /ltm             → Append RL experience</div>
                 </div>
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-0.5">
-                  <div className="font-sans font-semibold text-slate-700 dark:text-slate-200">
+                <div className="pt-2 border-t border-black/[0.08] dark:border-white/10 space-y-0.5">
+                  <div className="font-sans font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                     Supported .env Keys (drop any .env file)
                   </div>
                   <div>Firebase: FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_APP_ID</div>
@@ -705,14 +707,14 @@ export function SettingsView({
       </section>
 
       {/* Appearance & Model Selection */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-200 dark:divide-slate-800">
+      <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl divide-y divide-black/[0.08] dark:divide-white/10">
         <div className="p-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
               Interface Theme
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Smoothly switch between crisp light mode and low-glare dark mode.
+            <p className="text-xs text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
+              Smoothly switch between deep-black monochrome dark mode and clean light mode.
             </p>
           </div>
 
@@ -726,10 +728,10 @@ export function SettingsView({
 
         <div className="p-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
               Default Verification Model
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
               All model inference runs strictly server-side through the EvoTest verification backend.{' '}
               {geminiConfigured === true
                 ? 'Backend model connection is ready.'
@@ -748,7 +750,7 @@ export function SettingsView({
                 defaultModel: e.target.value as SupportedModel,
               })
             }
-            className="px-3 py-2 text-xs font-medium bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md text-slate-800 dark:text-slate-200"
+            className="px-3 py-2 text-xs font-medium bg-white dark:bg-[#0A0A0A] border border-black/15 dark:border-white/15 rounded-lg text-[#09090b] dark:text-[#FAFAFA] focus:outline-none focus:ring-2 focus:ring-[#09090b] dark:focus:ring-white"
           >
             <option value="gemini-4-hydrogen">Gemini 4 Flash (Balanced Depth)</option>
             <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite (Low Latency)</option>
@@ -757,24 +759,24 @@ export function SettingsView({
       </section>
 
       {/* Execution Safety & Governance */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-6">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-3">
+      <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-6">
+        <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA] flex items-center gap-2 mb-3">
           <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           Execution Safety &amp; Data Sovereignty Guarantees
         </h3>
-        <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+        <ul className="space-y-2 text-xs text-[#52525B] dark:text-[#A1A1AA] leading-relaxed">
           <li>
-            • <span className="font-medium text-slate-800 dark:text-slate-200">Fresh Session Isolation:</span>{' '}
+            • <span className="font-medium text-[#09090b] dark:text-[#FAFAFA]">Fresh Session Isolation:</span>{' '}
             Every new session starts with an empty Short-Term Memory (STM) index so source files
             never bleed across repositories.
           </li>
           <li>
-            • <span className="font-medium text-slate-800 dark:text-slate-200">1-Click Team Memory Sovereignty:</span>{' '}
+            • <span className="font-medium text-[#09090b] dark:text-[#FAFAFA]">1-Click Team Memory Sovereignty:</span>{' '}
             Connect your own Firebase project or HTTPS Company Database API once, then share a team
             setup link so teammates connect in a single click.
           </li>
           <li>
-            • <span className="font-medium text-slate-800 dark:text-slate-200">No Automatic Patch Application:</span>{' '}
+            • <span className="font-medium text-[#09090b] dark:text-[#FAFAFA]">No Automatic Patch Application:</span>{' '}
             Agents only generate patch proposals. Code changes apply strictly after explicit
             developer approval and include instant rollback.
           </li>

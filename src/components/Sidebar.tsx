@@ -74,7 +74,7 @@ export function Sidebar({
     const items = navItems.filter((item) => item.group === group);
     return (
       <div className="mb-5">
-        <div className="px-3 mb-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
+        <div className="px-3 mb-1.5 text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
           {title}
         </div>
         <ul className="space-y-0.5">
@@ -87,18 +87,18 @@ export function Sidebar({
                   type="button"
                   onClick={() => handleNav(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] font-medium rounded-md transition-colors whitespace-nowrap ${
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/12 dark:text-blue-300'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/60'
+                      ? 'bg-[#09090b] text-white dark:bg-white dark:text-[#09090b]'
+                      : 'text-[#52525B] hover:text-[#09090b] hover:bg-black/[0.04] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA] dark:hover:bg-white/[0.06]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
                       className={`w-4 h-4 shrink-0 ${
                         active
-                          ? 'text-blue-600 dark:text-blue-400'
-                          : 'text-slate-400 dark:text-slate-500'
+                          ? 'text-white dark:text-[#09090b]'
+                          : 'text-zinc-400 dark:text-zinc-500'
                       }`}
                     />
                     <span className="truncate">{item.label}</span>
@@ -107,8 +107,8 @@ export function Sidebar({
                     <span
                       className={`font-mono text-xs tabular-nums ${
                         active
-                          ? 'text-blue-700 dark:text-blue-300'
-                          : 'text-slate-400 dark:text-slate-500'
+                          ? 'text-zinc-300 dark:text-zinc-600'
+                          : 'text-zinc-400 dark:text-zinc-500'
                       }`}
                     >
                       {item.count}
@@ -124,12 +124,12 @@ export function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white dark:bg-[#0F1420] border-r border-slate-200 dark:border-slate-800 w-60">
-      <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0">
+    <div className="flex flex-col h-full bg-white dark:bg-[#0A0A0A] border-r border-black/[0.08] dark:border-white/10 w-60">
+      <div className="h-14 px-4 flex items-center justify-between border-b border-black/[0.08] dark:border-white/10 shrink-0">
         <button
           type="button"
           onClick={() => handleNav('overview')}
-          className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap"
+          className="font-display text-base font-bold tracking-tight text-[#09090b] dark:text-[#FAFAFA] whitespace-nowrap cursor-pointer"
         >
           EvoTest
         </button>
@@ -137,7 +137,7 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Close navigation menu"
-          className="lg:hidden p-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 rounded-md"
+          className="lg:hidden p-1.5 text-[#52525B] hover:text-[#09090b] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA] rounded-lg"
         >
           <X className="w-4 h-4" />
         </button>
@@ -149,14 +149,14 @@ export function Sidebar({
         {renderGroup('Intelligence & Reports', 'system')}
       </nav>
 
-      <div className="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2 shrink-0">
+      <div className="p-3 border-t border-black/[0.08] dark:border-white/10 space-y-2 shrink-0">
         <button
           type="button"
           onClick={() => {
             onStartFreshSession();
             onCloseMobile();
           }}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md transition-colors whitespace-nowrap"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-black/[0.03] hover:bg-black/[0.07] dark:bg-[#111113] dark:hover:bg-white/10 border border-black/[0.08] dark:border-white/10 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           New Fresh Session
@@ -165,7 +165,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => handleNav('settings')}
-          className="w-full flex items-center gap-2 px-2 py-1.5 text-left text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors"
+          className="w-full flex items-center gap-2 px-2 py-1.5 text-left text-xs text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090b] dark:hover:text-[#FAFAFA] transition-colors cursor-pointer"
         >
           <Cloud className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">
@@ -195,7 +195,7 @@ export function Sidebar({
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={onCloseMobile}
             aria-hidden="true"
           />

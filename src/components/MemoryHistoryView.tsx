@@ -36,23 +36,23 @@ export function MemoryHistoryView({
     <div className="max-w-6xl mx-auto px-6 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-lg font-semibold text-[#09090b] dark:text-[#FAFAFA]">
             Dual-Memory LS-CM Architecture
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
             Short-Term Memory (RAG) stays strictly scoped to the active session. Long-Term Memory
             (RL) learns from developer patch approvals and syncs across devices.
           </p>
         </div>
 
-        <div className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-md">
+        <div className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.08] dark:border-white/10 rounded-lg">
           <button
             type="button"
             onClick={() => setActiveTab('stm')}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               activeTab === 'stm'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-[#09090b] text-white dark:bg-white dark:text-[#09090b] shadow-xs'
+                : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090b] dark:hover:text-[#FAFAFA]'
             }`}
           >
             <Database className="w-3.5 h-3.5 shrink-0" />
@@ -62,10 +62,10 @@ export function MemoryHistoryView({
           <button
             type="button"
             onClick={() => setActiveTab('ltm')}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               activeTab === 'ltm'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-[#09090b] text-white dark:bg-white dark:text-[#09090b] shadow-xs'
+                : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090b] dark:hover:text-[#FAFAFA]'
             }`}
           >
             <Brain className="w-3.5 h-3.5 shrink-0" />
@@ -77,51 +77,51 @@ export function MemoryHistoryView({
 
       {activeTab === 'stm' ? (
         <div className="space-y-6">
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                   Interactive STM RAG Query Inspector
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[#52525B] dark:text-[#A1A1AA]">
                   Test TF-IDF cosine retrieval against the current session&apos;s indexed code chunks.
                 </p>
               </div>
-              <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+              <span className="text-xs font-mono text-[#52525B] dark:text-[#A1A1AA] tabular-nums">
                 {stmChunks.length} session chunks
               </span>
             </div>
 
             <div className="relative max-w-xl">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#52525B] dark:text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 value={stmQuery}
                 onChange={(e) => setStmQuery(e.target.value)}
                 placeholder="Query session STM (e.g. sql query customer_email, readFileSync, jwt verify)..."
                 aria-label="Query Short-Term Memory chunks"
-                className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full pl-8 pr-3 py-2 text-xs bg-[#FAF9F6] dark:bg-[#09090b] border border-black/10 dark:border-white/15 rounded-lg text-[#09090b] dark:text-[#FAFAFA] placeholder:text-[#52525B] dark:placeholder:text-[#A1A1AA] focus:outline-none focus:ring-2 focus:ring-[#09090b] dark:focus:ring-white"
               />
             </div>
 
             {stmQuery.trim() && (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md">
+              <div className="divide-y divide-black/[0.08] dark:divide-white/10 border border-black/[0.08] dark:border-white/10 rounded-lg">
                 {liveStmResults.length === 0 ? (
-                  <div className="p-4 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="p-4 text-xs text-[#52525B] dark:text-[#A1A1AA]">
                     No indexed chunks matched that query.
                   </div>
                 ) : (
                   liveStmResults.map(({ chunk, score }) => (
                     <div key={chunk.id} className="p-3.5 space-y-1.5">
                       <div className="flex items-center justify-between text-xs font-mono">
-                        <span className="text-slate-900 dark:text-slate-100">
+                        <span className="text-[#09090b] dark:text-[#FAFAFA]">
                           {chunk.filePath} · L{chunk.startLine}-L{chunk.endLine}
                         </span>
-                        <span className="text-blue-600 dark:text-blue-400 tabular-nums">
+                        <span className="text-[#09090b] dark:text-[#FAFAFA] font-semibold tabular-nums">
                           similarity {score.toFixed(3)}
                         </span>
                       </div>
-                      <pre className="p-2.5 bg-slate-50 dark:bg-slate-900 rounded text-[11px] font-mono text-slate-700 dark:text-slate-300 overflow-x-auto max-h-28">
+                      <pre className="p-2.5 bg-[#FAF9F6] dark:bg-[#09090b] border border-black/[0.06] dark:border-white/[0.08] rounded-lg text-[11px] font-mono text-[#09090b] dark:text-[#FAFAFA] overflow-x-auto max-h-28">
                         {chunk.content}
                       </pre>
                     </div>
@@ -131,14 +131,14 @@ export function MemoryHistoryView({
             )}
           </section>
 
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-black/[0.08] dark:border-white/10">
+              <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                 Indexed Session Code Chunks
               </h3>
             </div>
             {stmChunks.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              <div className="p-8 text-center text-sm text-[#52525B] dark:text-[#A1A1AA]">
                 Short-Term Memory is empty for this fresh session. Import or load a project to
                 populate the session RAG index.
               </div>
@@ -146,7 +146,7 @@ export function MemoryHistoryView({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-black/[0.08] dark:border-white/10 text-[#52525B] dark:text-[#A1A1AA] bg-black/[0.02] dark:bg-white/[0.02]">
                       <th className="py-2.5 px-5 font-medium">Chunk ID</th>
                       <th className="py-2.5 px-4 font-medium">File Path</th>
                       <th className="py-2.5 px-4 font-medium">Language</th>
@@ -154,22 +154,22 @@ export function MemoryHistoryView({
                       <th className="py-2.5 px-5 font-medium text-right">Indexed Tokens</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono">
+                  <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.08] font-mono">
                     {stmChunks.map((chunk) => (
-                      <tr key={chunk.id}>
-                        <td className="py-2.5 px-5 text-slate-500 dark:text-slate-400">
+                      <tr key={chunk.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">
+                        <td className="py-2.5 px-5 text-[#52525B] dark:text-[#A1A1AA]">
                           {chunk.id}
                         </td>
-                        <td className="py-2.5 px-4 text-slate-900 dark:text-slate-100">
+                        <td className="py-2.5 px-4 text-[#09090b] dark:text-[#FAFAFA]">
                           {chunk.filePath}
                         </td>
-                        <td className="py-2.5 px-4 font-sans text-slate-600 dark:text-slate-400">
+                        <td className="py-2.5 px-4 font-sans text-[#52525B] dark:text-[#A1A1AA]">
                           {formatLanguageDisplayName(chunk.language)}
                         </td>
-                        <td className="py-2.5 px-4 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                        <td className="py-2.5 px-4 text-right tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
                           L{chunk.startLine}–L{chunk.endLine}
                         </td>
-                        <td className="py-2.5 px-5 text-right tabular-nums text-slate-900 dark:text-slate-100">
+                        <td className="py-2.5 px-5 text-right tabular-nums text-[#09090b] dark:text-[#FAFAFA]">
                           {chunk.tokenCount}
                         </td>
                       </tr>
@@ -181,24 +181,24 @@ export function MemoryHistoryView({
           </section>
 
           {stmRetrievals.length > 0 && (
-            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-black/[0.08] dark:border-white/10">
+                <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                   Agent Retrieval Trace ({stmRetrievals.length})
                 </h3>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+              <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] text-xs">
                 {stmRetrievals.map((log) => (
                   <div key={log.id} className="px-5 py-3 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold capitalize text-slate-900 dark:text-slate-100">
+                      <span className="font-semibold capitalize text-[#09090b] dark:text-[#FAFAFA]">
                         {log.agent} agent
                       </span>
-                      <span className="font-mono text-slate-400 tabular-nums">
+                      <span className="font-mono text-[#52525B] dark:text-[#A1A1AA] tabular-nums">
                         {new Date(log.timestamp).toLocaleTimeString()}
                       </span>
                     </div>
-                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="font-mono text-[11px] text-[#52525B] dark:text-[#A1A1AA]">
                       Top matches:{' '}
                       {log.results
                         .map((r) => `${r.filePath}:L${r.startLine}-${r.endLine} (${r.score.toFixed(2)})`)
@@ -212,18 +212,18 @@ export function MemoryHistoryView({
         </div>
       ) : (
         <div className="space-y-6">
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+          <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-black/[0.08] dark:border-white/10 flex items-center justify-between gap-4">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                   Learned Reinforcement Learning Policy (Q-Table)
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
                   Updated incrementally (α = 0.35) whenever you approve, reject, or roll back a
                   proposed patch.
                 </p>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-[#52525B] dark:text-[#A1A1AA]">
                 {memoryBackendLabel && memoryBackendLabel !== 'EvoTest Cloud'
                   ? `Synced · ${memoryBackendLabel}`
                   : cloudUserEmail
@@ -233,7 +233,7 @@ export function MemoryHistoryView({
             </div>
 
             {policyTable.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              <div className="p-8 text-center text-sm text-[#52525B] dark:text-[#A1A1AA]">
                 No RL policy updates recorded yet. Approve, reject, or roll back a patch to train
                 the Long-Term Memory strategy weights.
               </div>
@@ -241,7 +241,7 @@ export function MemoryHistoryView({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-black/[0.08] dark:border-white/10 text-[#52525B] dark:text-[#A1A1AA] bg-black/[0.02] dark:bg-white/[0.02]">
                       <th className="py-2.5 px-5 font-medium">Agent</th>
                       <th className="py-2.5 px-4 font-medium">Language</th>
                       <th className="py-2.5 px-4 font-medium">Verification Strategy</th>
@@ -251,16 +251,16 @@ export function MemoryHistoryView({
                       <th className="py-2.5 px-5 font-medium text-right">Last Reward</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
                     {policyTable.map((row) => (
-                      <tr key={row.key}>
-                        <td className="py-2.5 px-5 capitalize font-medium text-slate-900 dark:text-slate-100">
+                      <tr key={row.key} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">
+                        <td className="py-2.5 px-5 capitalize font-medium text-[#09090b] dark:text-[#FAFAFA]">
                           {row.agent === 'green' ? 'Green Computing' : row.agent === 'qa' ? 'Functional QA' : 'Security'}
                         </td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                        <td className="py-2.5 px-4 text-[#52525B] dark:text-[#A1A1AA]">
                           {formatLanguageDisplayName(row.language)}
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-slate-800 dark:text-slate-200">
+                        <td className="py-2.5 px-4 font-mono text-[#09090b] dark:text-[#FAFAFA]">
                           {row.strategy}
                         </td>
                         <td
@@ -272,13 +272,13 @@ export function MemoryHistoryView({
                         >
                           {row.qValue >= 0 ? `+${row.qValue.toFixed(3)}` : row.qValue.toFixed(3)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#09090b] dark:text-[#FAFAFA]">
                           {row.trials}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#09090b] dark:text-[#FAFAFA]">
                           {row.successRate.toFixed(1)}%
                         </td>
-                        <td className="py-2.5 px-5 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                        <td className="py-2.5 px-5 text-right font-mono tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
                           {row.lastReward >= 0 ? `+${row.lastReward.toFixed(1)}` : row.lastReward.toFixed(1)}
                         </td>
                       </tr>
@@ -289,21 +289,21 @@ export function MemoryHistoryView({
             )}
           </section>
 
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-black/[0.08] dark:border-white/10">
+              <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA]">
                 RL Experience Ledger ({ltmExperiences.length})
               </h3>
             </div>
             {ltmExperiences.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              <div className="p-8 text-center text-sm text-[#52525B] dark:text-[#A1A1AA]">
                 No historical RL experiences stored yet.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-black/[0.08] dark:border-white/10 text-[#52525B] dark:text-[#A1A1AA] bg-black/[0.02] dark:bg-white/[0.02]">
                       <th className="py-2.5 px-5 font-medium">State Signature</th>
                       <th className="py-2.5 px-4 font-medium">Outcome</th>
                       <th className="py-2.5 px-4 font-medium text-right">Reward</th>
@@ -311,13 +311,13 @@ export function MemoryHistoryView({
                       <th className="py-2.5 px-5 font-medium">Summary</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
                     {ltmExperiences.map((exp) => (
-                      <tr key={exp.id}>
-                        <td className="py-2.5 px-5 font-mono text-slate-800 dark:text-slate-200">
+                      <tr key={exp.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">
+                        <td className="py-2.5 px-5 font-mono text-[#09090b] dark:text-[#FAFAFA]">
                           {exp.stateSignature}
                         </td>
-                        <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2.5 px-4 capitalize text-[#09090b] dark:text-[#FAFAFA] whitespace-nowrap">
                           {exp.outcome.replace('_', ' ')}
                         </td>
                         <td
@@ -329,10 +329,10 @@ export function MemoryHistoryView({
                         >
                           {exp.reward >= 0 ? `+${exp.reward.toFixed(1)}` : exp.reward.toFixed(1)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#52525B] dark:text-[#A1A1AA] whitespace-nowrap">
                           {exp.qValueBefore.toFixed(2)} → {exp.qValueAfter.toFixed(2)}
                         </td>
-                        <td className="py-2.5 px-5 text-slate-600 dark:text-slate-400 max-w-md truncate">
+                        <td className="py-2.5 px-5 text-[#52525B] dark:text-[#A1A1AA] max-w-md truncate">
                           {exp.summary}
                         </td>
                       </tr>
