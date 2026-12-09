@@ -144,8 +144,8 @@ export default function App() {
   // First-visit onboarding session persisted in localStorage
   const [userSession, setUserSession] = useState<UserSession | null>(() => loadStoredUserSession());
 
-  // Startup loading-screen intro: decide ONCE on first render (navigate only, never on reload/back-forward)
-  const [playIntro] = useState(() => userSession === null && shouldPlayIntro());
+  // Startup loading-screen intro: decide ONCE on first render
+  const [playIntro] = useState(() => shouldPlayIntro());
   const [introDone, setIntroDone] = useState(!playIntro);
 
   // Active session state — ALWAYS starts fresh on each new session

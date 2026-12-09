@@ -31,19 +31,38 @@ const CSS = `
 @keyframes evoPulse{0%,40%{opacity:1}60%,90%{opacity:.08}100%{opacity:1}}
 `;
 
-/**
- * True only when the visitor ARRIVES at the site (clicks a link, types the URL, opens a new tab).
- * False on refresh / reload and on back-forward navigation, so the intro never replays then.
- */
+const LAST_SEEN_KEY = "evotest:lastSeen";
+const REFRESH_WINDOW_MS = 10000;
+
+let decision: boolean | null = null;
+
 export function shouldPlayIntro(): boolean {
+  if (decision !== null) return decision;
+  let play = true;
   try {
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    if (nav) return nav.type === "navigate";
-    // very old browsers fallback
-    return (performance as any).navigation?.type === 0;
+    const type = nav ? nav.type : "navigate";
+    const last = Number(localStorage.getItem(LAST_SEEN_KEY) || 0);
+    const gap = Date.now() - last;
+    const looksLikeRefresh = (type === "reload" || type === "back_forward") && gap >= 0 && gap < REFRESH_WINDOW_MS;
+    play = !looksLikeRefresh;
   } catch {
-    return true;
+    play = true;
   }
+  decision = play;
+  startPresenceTracking();
+  return play;
+}
+
+let tracking = false;
+function startPresenceTracking() {
+  if (tracking || typeof window === "undefined") return;
+  tracking = true;
+  const save = () => { try { localStorage.setItem(LAST_SEEN_KEY, String(Date.now())); } catch {} };
+  window.setInterval(() => { if (document.visibilityState === "visible") save(); }, 2000);
+  window.addEventListener("pagehide", save);
+  window.addEventListener("beforeunload", save);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
 }
 
 export default function IntroSequence({ brandRef, buttonRef, onReveal, onDone, word = "EvoTest" }: Props) {
