@@ -32,7 +32,7 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
-      - name: Prepare static SPA fallback and .nojekyll
+      - name: Verify static SPA fallback and .nojekyll
         run: |
           touch dist/.nojekyll
           cp dist/index.html dist/404.html
