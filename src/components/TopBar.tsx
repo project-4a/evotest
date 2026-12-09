@@ -144,32 +144,34 @@ export function TopBar({
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={onPrimaryAction}
-          disabled={isRunning}
-          className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition-colors whitespace-nowrap shrink-0"
-        >
-          {isRunning ? (
-            <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span className="hidden sm:inline">Running Agents</span>
-              <span className="sm:hidden">Running</span>
-            </>
-          ) : project ? (
-            <>
-              <Play className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Run Verification</span>
-              <span className="sm:hidden">Run</span>
-            </>
-          ) : (
-            <>
-              <Upload className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Import Project</span>
-              <span className="sm:hidden">Import</span>
-            </>
-          )}
-        </button>
+        {(project || activeSection !== 'overview') && (
+          <button
+            type="button"
+            onClick={onPrimaryAction}
+            disabled={isRunning}
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition-colors whitespace-nowrap shrink-0"
+          >
+            {isRunning ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span className="hidden sm:inline">Running Agents</span>
+                <span className="sm:hidden">Running</span>
+              </>
+            ) : project ? (
+              <>
+                <Play className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Run Verification</span>
+                <span className="sm:hidden">Run</span>
+              </>
+            ) : (
+              <>
+                <Upload className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Import Project</span>
+                <span className="sm:hidden">Import</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
     </header>
   );

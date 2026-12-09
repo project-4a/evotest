@@ -6,15 +6,11 @@ import type { ProjectFile } from '../types/evotest';
 interface LanguageBreakdownProps {
   files: ProjectFile[];
   compact?: boolean;
-  onImportProject?: () => void;
-  onLoadSampleProject?: () => void;
 }
 
 export function LanguageBreakdown({
   files,
   compact = false,
-  onImportProject,
-  onLoadSampleProject,
 }: LanguageBreakdownProps) {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 
@@ -44,34 +40,10 @@ export function LanguageBreakdown({
           className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800/90 overflow-hidden"
         />
 
-        <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            Import a repository or load the sample service to inspect which programming languages
-            are used and their exact share by lines and files.
-          </p>
-          {(onImportProject || onLoadSampleProject) && (
-            <div className="flex items-center gap-3 shrink-0">
-              {onImportProject && (
-                <button
-                  type="button"
-                  onClick={onImportProject}
-                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
-                >
-                  Import Project
-                </button>
-              )}
-              {onLoadSampleProject && (
-                <button
-                  type="button"
-                  onClick={onLoadSampleProject}
-                  className="text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap"
-                >
-                  Load Sample
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+        <p className="mt-4 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          Language breakdown will appear here automatically once a project is uploaded, showing
+          each language&apos;s exact share by lines and files.
+        </p>
       </section>
     );
   }

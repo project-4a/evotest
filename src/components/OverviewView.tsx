@@ -130,11 +130,7 @@ export function OverviewView({
           </div>
         </section>
 
-        <LanguageBreakdown
-          files={files}
-          onImportProject={() => onNavigate('projects')}
-          onLoadSampleProject={onLoadSampleProject}
-        />
+        <LanguageBreakdown files={files} />
 
         <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
