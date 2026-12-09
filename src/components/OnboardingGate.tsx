@@ -107,7 +107,7 @@ export function OnboardingGate({
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 w-full max-w-md px-6"
           >
-            <div className="rounded-2xl border border-black/[0.08] bg-white/80 p-8 shadow-2xl shadow-black/[0.06] backdrop-blur-xl dark:border-white/10 dark:bg-[#111113]/85 dark:shadow-black/50">
+            <div className="rounded-2xl border border-black/[0.08] bg-white/80 p-8 shadow-2xl shadow-black/[0.06] backdrop-blur-md dark:border-white/10 dark:bg-[#111113]/85 dark:shadow-black/50">
               <button
                 type="button"
                 onClick={() => {

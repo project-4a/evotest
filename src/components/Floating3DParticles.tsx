@@ -71,8 +71,9 @@ export function Floating3DParticles({
     window.addEventListener('resize', handleResize);
 
     let rotationY = 0;
+    let pausedForThemeTransition = false;
 
-    const drawFrame = () => {
+    const drawFrame = (advanceMotion = true) => {
       ctx.clearRect(0, 0, width, height);
       const cosY = Math.cos(rotationY);
       const sinY = Math.sin(rotationY);
@@ -81,7 +82,7 @@ export function Floating3DParticles({
       const halfH = height / 2;
 
       for (const p of particles) {
-        if (!prefersReducedMotion) {
+        if (advanceMotion && !prefersReducedMotion) {
           p.y -= p.driftSpeed;
           p.x += Math.sin(p.y * 0.01 + p.angleOffset) * 0.15;
           if (p.y < -spread) p.y = spread;
@@ -119,19 +120,47 @@ export function Floating3DParticles({
     };
 
     const render = () => {
+      if (pausedForThemeTransition) {
+        animationFrameId = 0;
+        return;
+      }
       if (!prefersReducedMotion) {
         rotationY += 0.0018;
       }
-      drawFrame();
+      drawFrame(true);
       if (!prefersReducedMotion) {
         animationFrameId = requestAnimationFrame(render);
       }
     };
 
+    const handleThemeTransition = (event: Event) => {
+      const detail = (event as CustomEvent<{ phase: 'prepare' | 'start' | 'end'; isDark: boolean }>).detail;
+      if (!detail) return;
+      if (detail.phase === 'prepare') {
+        pausedForThemeTransition = true;
+        if (animationFrameId) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = 0;
+        }
+      } else if (detail.phase === 'start') {
+        // Synchronously paint one crisp frame in the target theme color for the new View Transition snapshot
+        colorRef.current = detail.isDark ? '#FFFFFF' : '#09090b';
+        drawFrame(false);
+      } else if (detail.phase === 'end') {
+        pausedForThemeTransition = false;
+        if (!prefersReducedMotion && !animationFrameId) {
+          animationFrameId = requestAnimationFrame(render);
+        }
+      }
+    };
+
+    window.addEventListener('evotest:theme-transition', handleThemeTransition);
+
     render();
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('evotest:theme-transition', handleThemeTransition);
       if (animationFrameId) {
         cancelAnimationFrame(animationFrameId);
       }
