@@ -1,0 +1,468 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated developer profile and workspace preferences synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "defaultModel": {
+          "type": "string",
+          "enum": ["gemini-4-hydrogen", "gemini-3.1-flash-lite"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "email",
+        "theme",
+        "defaultModel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VerificationSession": {
+      "title": "VerificationSession",
+      "description": "A single project verification session synced to the cloud for cross-device access.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["upload", "github", "sample"]
+        },
+        "repoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "languages": {
+          "type": "array",
+          "description": "Detected programming languages (max 12 items)."
+        },
+        "frameworks": {
+          "type": "array",
+          "description": "Detected frameworks and libraries (max 12 items)."
+        },
+        "fileCount": {
+          "type": "integer"
+        },
+        "analysisSummary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["idle", "running", "completed", "failed", "archived"]
+        },
+        "modelUsed": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "findingsCount": {
+          "type": "integer"
+        },
+        "criticalCount": {
+          "type": "integer"
+        },
+        "highCount": {
+          "type": "integer"
+        },
+        "mediumCount": {
+          "type": "integer"
+        },
+        "lowCount": {
+          "type": "integer"
+        },
+        "appliedPatchesCount": {
+          "type": "integer"
+        },
+        "conflictsResolvedCount": {
+          "type": "integer"
+        },
+        "conflicts": {
+          "type": "array",
+          "description": "Resolved agent conflicts (max 20 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "projectName",
+        "sourceType",
+        "branch",
+        "languages",
+        "frameworks",
+        "fileCount",
+        "status",
+        "modelUsed",
+        "findingsCount",
+        "criticalCount",
+        "highCount",
+        "mediumCount",
+        "lowCount",
+        "appliedPatchesCount",
+        "conflictsResolvedCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SessionFile": {
+      "title": "SessionFile",
+      "description": "Source file snapshot and working copy belonging to a verification session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "originalContent": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "lineCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sessionId",
+        "path",
+        "language",
+        "content",
+        "originalContent",
+        "lineCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SessionFinding": {
+      "title": "SessionFinding",
+      "description": "Structured verification finding produced by a specialised agent and consolidated by the Central Orchestrator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issueCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "agent": {
+          "type": "string",
+          "enum": ["security", "green", "qa"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "high", "medium", "low", "info"]
+        },
+        "filePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "startLine": {
+          "type": "integer"
+        },
+        "endLine": {
+          "type": "integer"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "evidence": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "impact": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "recommendation": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "originalSnippet": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "proposedCode": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "editedCode": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["verified", "needs_review", "conflict_resolved", "suspected"]
+        },
+        "patchStatus": {
+          "type": "string",
+          "enum": ["proposed", "approved", "rejected", "applied", "rolled_back"]
+        },
+        "reproductionSteps": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "expectedResult": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "actualResult": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "resourceImpact": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "orchestratorNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "validationNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "strategyUsed": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sessionId",
+        "issueCode",
+        "agent",
+        "title",
+        "severity",
+        "filePath",
+        "startLine",
+        "endLine",
+        "description",
+        "evidence",
+        "impact",
+        "recommendation",
+        "originalSnippet",
+        "proposedCode",
+        "verificationStatus",
+        "patchStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LtmExperience": {
+      "title": "LtmExperience",
+      "description": "Long-Term Memory (RL) state-action-reward transition record synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "agent": {
+          "type": "string",
+          "enum": ["security", "green", "qa"]
+        },
+        "issueCategory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "strategyUsed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "stateSignature": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "actionTaken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["approved_pass", "approved_fail", "rejected", "rolled_back"]
+        },
+        "reward": {
+          "type": "number"
+        },
+        "qValueBefore": {
+          "type": "number"
+        },
+        "qValueAfter": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sessionId",
+        "agent",
+        "issueCategory",
+        "language",
+        "strategyUsed",
+        "stateSignature",
+        "actionTaken",
+        "outcome",
+        "reward",
+        "qValueBefore",
+        "qValueAfter",
+        "summary",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated developer profiles and preferences."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/VerificationSession" },
+      "description": "Cloud-synced project verification sessions owned by a developer."
+    },
+    "/sessions/{sessionId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/SessionFile" },
+      "description": "Source files belonging to a verification session."
+    },
+    "/sessions/{sessionId}/findings/{findingId}": {
+      "schema": { "$ref": "#/entities/SessionFinding" },
+      "description": "Findings and patch proposals belonging to a verification session."
+    },
+    "/ltmExperiences/{experienceId}": {
+      "schema": { "$ref": "#/entities/LtmExperience" },
+      "description": "Long-Term Memory RL experiences and reward signals synced across devices."
+    }
+  }
+}

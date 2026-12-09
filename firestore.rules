@@ -1,0 +1,286 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 80));
+    }
+
+    function isBoundedConflictList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function sessionOwnedByCaller(sessionId) {
+      return exists(/databases/$(database)/documents/sessions/$(sessionId)) &&
+        get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Entity Validation Blueprints (Pillar 2) ---
+    function isValidUser(data, userId) {
+      return data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512)) &&
+        data.theme is string && data.theme in ['light', 'dark'] &&
+        data.defaultModel is string && data.defaultModel in ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data) {
+      return data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 140 &&
+        data.sourceType is string && data.sourceType in ['upload', 'github', 'sample'] &&
+        (!('repoUrl' in data) || (data.repoUrl is string && data.repoUrl.size() <= 500)) &&
+        data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 120 &&
+        isBoundedStringList(data.languages, 12) &&
+        isBoundedStringList(data.frameworks, 12) &&
+        data.fileCount is int && data.fileCount >= 0 && data.fileCount <= 500 &&
+        (!('analysisSummary' in data) || (data.analysisSummary is string && data.analysisSummary.size() <= 4000)) &&
+        data.status is string && data.status in ['idle', 'running', 'completed', 'failed', 'archived'] &&
+        data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 80 &&
+        data.findingsCount is int && data.findingsCount >= 0 && data.findingsCount <= 500 &&
+        data.criticalCount is int && data.criticalCount >= 0 && data.criticalCount <= 500 &&
+        data.highCount is int && data.highCount >= 0 && data.highCount <= 500 &&
+        data.mediumCount is int && data.mediumCount >= 0 && data.mediumCount <= 500 &&
+        data.lowCount is int && data.lowCount >= 0 && data.lowCount <= 500 &&
+        data.appliedPatchesCount is int && data.appliedPatchesCount >= 0 && data.appliedPatchesCount <= 500 &&
+        data.conflictsResolvedCount is int && data.conflictsResolvedCount >= 0 && data.conflictsResolvedCount <= 100 &&
+        (!('conflicts' in data) || isBoundedConflictList(data.conflicts, 20)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSessionFile(data, sessionId) {
+      return data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.sessionId is string &&
+        data.sessionId == sessionId &&
+        isValidId(data.sessionId) &&
+        data.path is string && data.path.size() >= 1 && data.path.size() <= 300 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 60 &&
+        data.content is string && data.content.size() <= 200000 &&
+        data.originalContent is string && data.originalContent.size() <= 200000 &&
+        data.lineCount is int && data.lineCount >= 0 && data.lineCount <= 50000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSessionFinding(data, sessionId) {
+      return data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.sessionId is string &&
+        data.sessionId == sessionId &&
+        isValidId(data.sessionId) &&
+        data.issueCode is string && data.issueCode.size() >= 2 && data.issueCode.size() <= 40 &&
+        data.agent is string && data.agent in ['security', 'green', 'qa'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.severity is string && data.severity in ['critical', 'high', 'medium', 'low', 'info'] &&
+        data.filePath is string && data.filePath.size() >= 1 && data.filePath.size() <= 300 &&
+        data.startLine is int && data.startLine >= 1 && data.startLine <= 100000 &&
+        data.endLine is int && data.endLine >= data.startLine && data.endLine <= 100000 &&
+        data.description is string && data.description.size() <= 3000 &&
+        data.evidence is string && data.evidence.size() <= 4000 &&
+        data.impact is string && data.impact.size() <= 1500 &&
+        data.recommendation is string && data.recommendation.size() <= 2500 &&
+        data.originalSnippet is string && data.originalSnippet.size() <= 12000 &&
+        data.proposedCode is string && data.proposedCode.size() <= 12000 &&
+        (!('editedCode' in data) || (data.editedCode is string && data.editedCode.size() <= 12000)) &&
+        data.verificationStatus is string && data.verificationStatus in ['verified', 'needs_review', 'conflict_resolved', 'suspected'] &&
+        data.patchStatus is string && data.patchStatus in ['proposed', 'approved', 'rejected', 'applied', 'rolled_back'] &&
+        (!('reproductionSteps' in data) || (data.reproductionSteps is string && data.reproductionSteps.size() <= 2000)) &&
+        (!('expectedResult' in data) || (data.expectedResult is string && data.expectedResult.size() <= 1000)) &&
+        (!('actualResult' in data) || (data.actualResult is string && data.actualResult.size() <= 1000)) &&
+        (!('resourceImpact' in data) || (data.resourceImpact is string && data.resourceImpact.size() <= 1000)) &&
+        (!('orchestratorNotes' in data) || (data.orchestratorNotes is string && data.orchestratorNotes.size() <= 2000)) &&
+        (!('validationNotes' in data) || (data.validationNotes is string && data.validationNotes.size() <= 2000)) &&
+        (!('strategyUsed' in data) || (data.strategyUsed is string && data.strategyUsed.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLtmExperience(data) {
+      return data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.sessionId is string && isValidId(data.sessionId) &&
+        data.agent is string && data.agent in ['security', 'green', 'qa'] &&
+        data.issueCategory is string && data.issueCategory.size() >= 1 && data.issueCategory.size() <= 100 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 60 &&
+        data.strategyUsed is string && data.strategyUsed.size() >= 1 && data.strategyUsed.size() <= 120 &&
+        data.stateSignature is string && data.stateSignature.size() >= 1 && data.stateSignature.size() <= 200 &&
+        data.actionTaken is string && data.actionTaken.size() >= 1 && data.actionTaken.size() <= 120 &&
+        data.outcome is string && data.outcome in ['approved_pass', 'approved_fail', 'rejected', 'rolled_back'] &&
+        data.reward is number && data.reward >= -1.0 && data.reward <= 1.0 &&
+        data.qValueBefore is number && data.qValueBefore >= -10.0 && data.qValueBefore <= 10.0 &&
+        data.qValueAfter is number && data.qValueAfter >= -10.0 && data.qValueAfter <= 10.0 &&
+        data.summary is string && data.summary.size() <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (Strict PII Isolation) ---
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUser(incoming(), userId) &&
+        incoming().keys().hasAll(['ownerId', 'displayName', 'email', 'theme', 'defaultModel', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'displayName', 'email', 'photoURL', 'theme', 'defaultModel', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUser(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'defaultModel', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'theme', 'defaultModel', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // --- Collection: /sessions/{sessionId} ---
+    match /sessions/{sessionId} {
+      allow get: if isVerifiedUser() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(sessionId) &&
+        isValidSession(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'projectName', 'sourceType', 'branch', 'languages', 'frameworks', 'fileCount', 'status', 'modelUsed', 'findingsCount', 'criticalCount', 'highCount', 'mediumCount', 'lowCount', 'appliedPatchesCount', 'conflictsResolvedCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'projectName', 'sourceType', 'repoUrl', 'branch', 'languages', 'frameworks', 'fileCount', 'analysisSummary', 'status', 'modelUsed', 'findingsCount', 'criticalCount', 'highCount', 'mediumCount', 'lowCount', 'appliedPatchesCount', 'conflictsResolvedCount', 'conflicts', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(sessionId) &&
+        isValidSession(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        existing().status != 'archived' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Transition run lifecycle status (e.g. idle -> running -> failed/archived)
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          // Action: Persist consolidated testing run results & counts
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'modelUsed', 'analysisSummary', 'findingsCount', 'criticalCount', 'highCount', 'mediumCount', 'lowCount', 'conflictsResolvedCount', 'conflicts', 'updatedAt']) ||
+          // Action: Update applied patch count after patch approval or rollback
+          incoming().diff(existing()).affectedKeys().hasOnly(['appliedPatchesCount', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+
+      // --- Subcollection: /sessions/{sessionId}/files/{fileId} ---
+      match /files/{fileId} {
+        allow get: if isVerifiedUser() && isValidId(sessionId) && isValidId(fileId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedUser() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(fileId) &&
+          isValidSessionFile(incoming(), sessionId) &&
+          incoming().keys().hasAll(['ownerId', 'sessionId', 'path', 'language', 'content', 'originalContent', 'lineCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'sessionId', 'path', 'language', 'content', 'originalContent', 'lineCount', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          sessionOwnedByCaller(sessionId);
+        allow update: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(fileId) &&
+          isValidSessionFile(incoming(), sessionId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().sessionId == existing().sessionId &&
+          incoming().originalContent == existing().originalContent &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['content', 'lineCount', 'updatedAt']) &&
+          sessionOwnedByCaller(sessionId);
+        allow delete: if isVerifiedUser() && isValidId(sessionId) && isValidId(fileId) && existing().ownerId == request.auth.uid && sessionOwnedByCaller(sessionId);
+      }
+
+      // --- Subcollection: /sessions/{sessionId}/findings/{findingId} ---
+      match /findings/{findingId} {
+        allow get: if isVerifiedUser() && isValidId(sessionId) && isValidId(findingId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedUser() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(findingId) &&
+          isValidSessionFinding(incoming(), sessionId) &&
+          incoming().keys().hasAll(['ownerId', 'sessionId', 'issueCode', 'agent', 'title', 'severity', 'filePath', 'startLine', 'endLine', 'description', 'evidence', 'impact', 'recommendation', 'originalSnippet', 'proposedCode', 'verificationStatus', 'patchStatus', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'sessionId', 'issueCode', 'agent', 'title', 'severity', 'filePath', 'startLine', 'endLine', 'description', 'evidence', 'impact', 'recommendation', 'originalSnippet', 'proposedCode', 'editedCode', 'verificationStatus', 'patchStatus', 'reproductionSteps', 'expectedResult', 'actualResult', 'resourceImpact', 'orchestratorNotes', 'validationNotes', 'strategyUsed', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          sessionOwnedByCaller(sessionId);
+        allow update: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(findingId) &&
+          isValidSessionFinding(incoming(), sessionId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().sessionId == existing().sessionId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Developer approves, rejects, applies, or rolls back patch with validation notes
+            incoming().diff(existing()).affectedKeys().hasOnly(['patchStatus', 'editedCode', 'validationNotes', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['patchStatus', 'validationNotes', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['editedCode', 'updatedAt'])
+          ) &&
+          sessionOwnedByCaller(sessionId);
+        allow delete: if isVerifiedUser() && isValidId(sessionId) && isValidId(findingId) && existing().ownerId == request.auth.uid && sessionOwnedByCaller(sessionId);
+      }
+    }
+
+    // --- Collection: /ltmExperiences/{experienceId} ---
+    match /ltmExperiences/{experienceId} {
+      allow get: if isVerifiedUser() && isValidId(experienceId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(experienceId) &&
+        isValidLtmExperience(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'sessionId', 'agent', 'issueCategory', 'language', 'strategyUsed', 'stateSignature', 'actionTaken', 'outcome', 'reward', 'qValueBefore', 'qValueAfter', 'summary', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'sessionId', 'agent', 'issueCategory', 'language', 'strategyUsed', 'stateSignature', 'actionTaken', 'outcome', 'reward', 'qValueBefore', 'qValueAfter', 'summary', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(experienceId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

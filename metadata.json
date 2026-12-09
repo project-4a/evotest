@@ -1,0 +1,6 @@
+{
+  "name": "EvoTest",
+  "description": "Autonomous multi-agent software verification platform with Security, Green Computing, and Functional QA agents, dual-memory LS-CM intelligence, and cross-device cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

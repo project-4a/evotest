@@ -1,0 +1,785 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  ArrowDown,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Cloud,
+  Database,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileCode2,
+  FileUp,
+  Flame,
+  Link2,
+  Loader2,
+  LogIn,
+  LogOut,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import { ThemeToggle } from './ThemeToggle';
+import {
+  createTeamInviteLink,
+  getMemoryBackendLabel,
+  smartDetectMemoryInput,
+  testCompanyDbConnection,
+} from '../lib/memoryBackend';
+import { testCustomFirebaseConnection } from '../lib/firebase';
+import type {
+  MemoryBackendConfig,
+  SupportedModel,
+  UserPreferences,
+} from '../types/evotest';
+
+interface SettingsViewProps {
+  preferences: UserPreferences;
+  onUpdatePreferences: (next: UserPreferences) => void;
+  onToggleTheme: () => void;
+  memoryBackend: MemoryBackendConfig;
+  defaultFirebaseProjectId: string;
+  onSaveMemoryBackend: (next: MemoryBackendConfig) => Promise<void>;
+  onResetMemoryBackend: () => Promise<void>;
+  cloudUser: { uid: string; email: string | null; displayName: string | null } | null;
+  cloudSyncStatus: 'idle' | 'syncing' | 'synced' | 'error';
+  cloudError: string | null;
+  syncedSessionsCount: number;
+  ltmCount: number;
+  geminiConfigured: boolean | null;
+  onSignIn: () => void;
+  onSignOut: () => void;
+  onForceSync: () => void;
+  onRefreshCompanyDb: () => void;
+}
+
+export function SettingsView({
+  preferences,
+  onUpdatePreferences,
+  onToggleTheme,
+  memoryBackend,
+  defaultFirebaseProjectId,
+  onSaveMemoryBackend,
+  onResetMemoryBackend,
+  cloudUser,
+  cloudSyncStatus,
+  cloudError,
+  syncedSessionsCount,
+  ltmCount,
+  geminiConfigured,
+  onSignIn,
+  onSignOut,
+  onForceSync,
+  onRefreshCompanyDb,
+}: SettingsViewProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [rawInput, setRawInput] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
+  const [inlineToken, setInlineToken] = useState('');
+  const [showInlineToken, setShowInlineToken] = useState(false);
+  const [rememberToken, setRememberToken] = useState(false);
+  const [showApiContract, setShowApiContract] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [activeGuide, setActiveGuide] = useState<'firebase' | 'env' | 'team' | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const activeMeta = useMemo(
+    () => getMemoryBackendLabel(memoryBackend, defaultFirebaseProjectId),
+    [memoryBackend, defaultFirebaseProjectId]
+  );
+
+  // Live zero-click auto-detection as user drops a file or pastes anything
+  const detected = useMemo(() => {
+    if (!rawInput.trim()) return null;
+    return smartDetectMemoryInput(rawInput);
+  }, [rawInput]);
+
+  const handleReadFile = async (file: File) => {
+    if (file.size > 256 * 1024) {
+      setFeedback({ ok: false, message: 'Config file is too large (max 256 KB).' });
+      return;
+    }
+    const text = await file.text();
+    setRawInput(text);
+    setFeedback(null);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      handleReadFile(file);
+    }
+  };
+
+  const handleInstantConnect = async () => {
+    if (!detected || !detected.ok) return;
+    setConnecting(true);
+    setFeedback(null);
+    try {
+      if (detected.kind === 'custom_firebase') {
+        const probe = await testCustomFirebaseConnection(detected.config);
+        await onSaveMemoryBackend({
+          ...memoryBackend,
+          mode: 'custom_firebase',
+          customFirebase: detected.config,
+        });
+        setRawInput('');
+        setFeedback({
+          ok: probe.ok,
+          message: probe.ok
+            ? `Connected to Firebase project "${detected.config.projectId}". Sign in with Google below to start syncing.`
+            : `Saved Firebase project "${detected.config.projectId}" (${probe.message})`,
+        });
+      } else {
+        const finalConfig = {
+          ...detected.config,
+          apiToken: inlineToken.trim() || detected.config.apiToken,
+          persistTokenLocally: rememberToken,
+        };
+        const probe = await testCompanyDbConnection(finalConfig);
+        await onSaveMemoryBackend({
+          ...memoryBackend,
+          mode: 'company_api',
+          companyDb: finalConfig,
+        });
+        setRawInput('');
+        setInlineToken('');
+        setFeedback({
+          ok: probe.ok,
+          message: probe.ok
+            ? probe.message
+            : `Saved endpoint (${finalConfig.baseUrl}), but health check returned: ${probe.message}`,
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Unable to connect to memory backend.',
+      });
+    } finally {
+      setConnecting(false);
+    }
+  };
+
+  const handleCopyTeamLink = async () => {
+    const link = createTeamInviteLink(memoryBackend, window.location.href);
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedInvite(true);
+      setFeedback({
+        ok: true,
+        message:
+          'Copied 1-click team setup link (API tokens are never included). Share it with teammates to connect in one click.',
+      });
+      window.setTimeout(() => setCopiedInvite(false), 2500);
+    } catch {
+      setFeedback({ ok: false, message: 'Could not access clipboard in this browser context.' });
+    }
+  };
+
+  const handleDownloadConfigFile = () => {
+    const safeExport: MemoryBackendConfig =
+      memoryBackend.mode === 'custom_firebase'
+        ? { mode: 'custom_firebase', customFirebase: memoryBackend.customFirebase }
+        : {
+            mode: 'company_api',
+            companyDb: memoryBackend.companyDb
+              ? {
+                  baseUrl: memoryBackend.companyDb.baseUrl,
+                  workspaceId: memoryBackend.companyDb.workspaceId,
+                }
+              : undefined,
+          };
+    const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'evotest-memory.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const isCustomActive = memoryBackend.mode !== 'default_firebase';
+
+  return (
+    <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
+      {/* Memory Storage & Sync — 1-Step Instant Connect */}
+      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Database className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              Memory Storage &amp; Cloud Sync
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
+              Use the built-in cloud with 1-click Google sign-in, or connect your own Firebase /
+              company database by dropping a single file or pasting your config.
+            </p>
+          </div>
+        </div>
+
+        {/* Current Active Store Banner */}
+        <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
+                {memoryBackend.mode === 'custom_firebase' ? (
+                  <Flame className="w-4 h-4 text-amber-500" />
+                ) : memoryBackend.mode === 'company_api' ? (
+                  <Database className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                ) : (
+                  <Cloud className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <span>{activeMeta.title}</span>
+                  <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
+                    ACTIVE
+                  </span>
+                </div>
+                <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                  {activeMeta.subtitle}
+                  {memoryBackend.mode === 'company_api' &&
+                    ` · workspace: ${memoryBackend.companyDb?.workspaceId || 'default'}`}
+                  {' · '}
+                  {syncedSessionsCount} sessions · {ltmCount} LTM
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {memoryBackend.mode === 'company_api' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onRefreshCompanyDb}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md transition-colors"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Pull Latest
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onForceSync}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors"
+                  >
+                    Sync Session
+                  </button>
+                </>
+              ) : cloudUser ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onForceSync}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md transition-colors"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Sync Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 border border-red-200 dark:border-red-900/60 rounded-md transition-colors"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Sign Out
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  Sign in with Google
+                </button>
+              )}
+            </div>
+          </div>
+
+          {cloudUser && memoryBackend.mode !== 'company_api' && (
+            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
+              <span>Signed in as {cloudUser.email}</span>
+              <span>status: {cloudSyncStatus}</span>
+            </div>
+          )}
+
+          {/* 1-Click Team Sharing Bar when using Own Firebase or Company DB */}
+          {isCustomActive && (
+            <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Onboarding teammates? Share a 1-click setup link so nobody has to configure it again.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyTeamLink}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 hover:bg-blue-100 dark:bg-blue-500/15 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-800 rounded-md transition-colors"
+                >
+                  {copiedInvite ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                  {copiedInvite ? 'Copied Link' : 'Copy Team Link'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadConfigFile}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFeedback(null);
+                    onResetMemoryBackend();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 rounded-md transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Use Default
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {cloudError && (
+          <div className="p-3 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 rounded-md">
+            {cloudError}
+          </div>
+        )}
+
+        {feedback && (
+          <div
+            role="status"
+            className={`p-3 text-xs rounded-md border flex items-start gap-2 ${
+              feedback.ok
+                ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300'
+                : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300'
+            }`}
+          >
+            {feedback.ok ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            ) : (
+              <XCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            )}
+            <span>{feedback.message}</span>
+          </div>
+        )}
+
+        {/* Zero-Friction Instant Connect Dropzone & Smart Paste */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Connect Your Own Firebase or Company Database
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Just drop your <code className="font-mono">.env</code> /{' '}
+                <code className="font-mono">firebase-config.json</code> or paste anything below —
+                we auto-detect it for you.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md transition-colors whitespace-nowrap"
+            >
+              <FileUp className="w-3.5 h-3.5" />
+              Choose File (.env / .json)
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,.env,.txt,.js,.ts"
+              className="hidden"
+              aria-label="Upload Firebase or company database config file"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleReadFile(file);
+                e.target.value = '';
+              }}
+            />
+          </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className={`rounded-lg border-2 border-dashed transition-colors ${
+              isDragging
+                ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-500/10'
+                : 'border-slate-200 dark:border-slate-700/90 bg-slate-50/40 dark:bg-slate-900/40'
+            }`}
+          >
+            <textarea
+              id="instant-connect-input"
+              aria-label="Paste Firebase config, .env file, team invite link, or company API URL"
+              rows={3}
+              value={rawInput}
+              onChange={(e) => {
+                setRawInput(e.target.value);
+                setFeedback(null);
+              }}
+              placeholder="Paste Firebase snippet, .env lines, team invite link, or https://memory.company.com/api — or drag & drop a config file here..."
+              className="w-full p-3.5 text-xs font-mono bg-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none resize-y"
+            />
+          </div>
+
+          {/* Instant Live Auto-Detection Result */}
+          {detected && (
+            <div
+              className={`p-3.5 rounded-lg border space-y-3 ${
+                detected.ok
+                  ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/60'
+                  : 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
+              }`}
+            >
+              {detected.ok ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {detected.kind === 'custom_firebase' ? (
+                        <Flame className="w-4 h-4 text-amber-500 shrink-0" />
+                      ) : (
+                        <Database className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          Ready to connect: {detected.label}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                          {detected.detail}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={connecting}
+                      onClick={handleInstantConnect}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-md transition-colors whitespace-nowrap"
+                    >
+                      {connecting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      {connecting ? 'Connecting...' : 'Connect Now'}
+                    </button>
+                  </div>
+
+                  {/* Only show optional Bearer token input if Company API detected without token in .env */}
+                  {detected.kind === 'company_api' && !detected.config.apiToken && (
+                    <div className="pt-2.5 border-t border-emerald-200/70 dark:border-emerald-900/50 flex flex-wrap items-center gap-3">
+                      <div className="relative flex-1 min-w-[220px]">
+                        <input
+                          type={showInlineToken ? 'text' : 'password'}
+                          value={inlineToken}
+                          onChange={(e) => setInlineToken(e.target.value)}
+                          placeholder="Optional Bearer API token (if your endpoint requires auth)"
+                          autoComplete="off"
+                          aria-label="Optional Bearer API token"
+                          className="w-full pl-3 pr-9 py-1.5 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowInlineToken((prev) => !prev)}
+                          aria-label={showInlineToken ? 'Hide token' : 'Show token'}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                        >
+                          {showInlineToken ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={rememberToken}
+                          onChange={(e) => setRememberToken(e.target.checked)}
+                          className="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                        />
+                        Remember token
+                      </label>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="text-xs text-amber-800 dark:text-amber-300">{detected.error}</div>
+              )}
+            </div>
+          )}
+
+          {/* Capsule selector + expandable vertical arrow-down steps */}
+          <div className="p-4 rounded-lg bg-slate-50/70 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                Where to find your file or config
+              </span>
+              <a
+                href="https://console.firebase.google.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+              >
+                Open Firebase Console
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+
+            {(() => {
+              const guides: Array<{
+                id: 'firebase' | 'env' | 'team';
+                label: string;
+                icon: React.ComponentType<{ className?: string }>;
+                iconColor: string;
+                steps: Array<{ title: string; detail: string }>;
+              }> = [
+                {
+                  id: 'firebase',
+                  label: 'Firebase',
+                  icon: Flame,
+                  iconColor: 'text-amber-500',
+                  steps: [
+                    { title: 'Open Firebase Console', detail: 'Select your project at console.firebase.google.com' },
+                    { title: 'Open Project Settings', detail: 'Click the gear icon (⚙) in the top-left sidebar → Project settings' },
+                    { title: 'Scroll to Your apps', detail: 'Under the General tab, pick your Web app (</>) or register one' },
+                    { title: 'Copy SDK config', detail: 'Select Config under SDK setup and configuration, then copy the firebaseConfig block' },
+                    { title: 'Paste into Instant Connect', detail: 'Paste it in the box above and click Connect Now' },
+                  ],
+                },
+                {
+                  id: 'env',
+                  label: '.env File',
+                  icon: FileCode2,
+                  iconColor: 'text-emerald-600 dark:text-emerald-400',
+                  steps: [
+                    { title: 'Open your project folder', detail: 'Navigate to the root directory of your repository' },
+                    { title: 'Locate .env or .env.local', detail: 'Contains FIREBASE_API_KEY / PROJECT_ID / APP_ID or EVOTEST_DB_URL' },
+                    { title: 'Drop or pick the file', detail: 'Drag and drop it into the box above (or click Choose File) and hit Connect Now' },
+                  ],
+                },
+                {
+                  id: 'team',
+                  label: 'Team Link',
+                  icon: Link2,
+                  iconColor: 'text-blue-600 dark:text-blue-400',
+                  steps: [
+                    { title: 'Ask a connected teammate', detail: 'Any teammate already connected to your company memory store' },
+                    { title: 'Copy Team Link', detail: 'They open Settings and click Copy Team Link (secrets are never included)' },
+                    { title: 'Open the shared link', detail: 'A confirmation banner appears at the top of EvoTest' },
+                    { title: 'Connect in 1 Click', detail: 'Click Connect in 1 Click to attach your browser immediately' },
+                  ],
+                },
+              ];
+
+              const selectedGuide = guides.find((g) => g.id === activeGuide) ?? null;
+
+              return (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {guides.map((guide) => {
+                      const Icon = guide.icon;
+                      const isOpen = activeGuide === guide.id;
+                      return (
+                        <button
+                          key={guide.id}
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => setActiveGuide((prev) => (prev === guide.id ? null : guide.id))}
+                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                            isOpen
+                              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                              : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <Icon
+                            className={`w-3.5 h-3.5 shrink-0 ${isOpen ? 'text-white' : guide.iconColor}`}
+                          />
+                          <span>{guide.label}</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                              isOpen ? 'rotate-180 text-white/90' : 'text-slate-400 dark:text-slate-500'
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {selectedGuide && (
+                      <motion.div
+                        key={selectedGuide.id}
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="pt-2 flex flex-col items-stretch">
+                          {selectedGuide.steps.map((step, idx) => (
+                            <React.Fragment key={step.title}>
+                              <div className="flex items-start gap-3 px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#0F1420] border border-slate-200/90 dark:border-slate-800">
+                                <span className="w-5 h-5 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80 text-[11px] font-mono font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                                  {idx + 1}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                    {step.title}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                                    {step.detail}
+                                  </div>
+                                </div>
+                              </div>
+                              {idx < selectedGuide.steps.length - 1 && (
+                                <div className="flex justify-start pl-[22px] py-1" aria-hidden="true">
+                                  <ArrowDown className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                                </div>
+                              )}
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Subtle collapsible backend contract reference for company engineers */}
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setShowApiContract((prev) => !prev)}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
+            >
+              {showApiContract ? (
+                <ChevronDown className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5" />
+              )}
+              Building a Company Database adapter? View REST API spec &amp; .env keys
+            </button>
+
+            {showApiContract && (
+              <div className="mt-2 p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-600 dark:text-slate-300 space-y-2">
+                <div className="space-y-1">
+                  <div className="font-sans font-semibold text-slate-700 dark:text-slate-200">
+                    REST Endpoints (PostgreSQL / MongoDB / Supabase)
+                  </div>
+                  <div><span className="text-emerald-600 dark:text-emerald-400">GET</span>    /health          → {'{ "ok": true }'}</div>
+                  <div><span className="text-emerald-600 dark:text-emerald-400">GET</span>    /sessions        → {'{ "sessions": CloudSessionSummary[] }'}</div>
+                  <div><span className="text-emerald-600 dark:text-emerald-400">GET</span>    /sessions/:id    → {'{ "session", "files", "findings" }'}</div>
+                  <div><span className="text-blue-600 dark:text-blue-400">PUT</span>    /sessions/:id    → Upsert session, files &amp; findings</div>
+                  <div><span className="text-red-600 dark:text-red-400">DELETE</span> /sessions/:id    → Delete session</div>
+                  <div><span className="text-emerald-600 dark:text-emerald-400">GET</span>    /ltm             → {'{ "experiences": LtmExperience[] }'}</div>
+                  <div><span className="text-blue-600 dark:text-blue-400">POST</span>   /ltm             → Append RL experience</div>
+                </div>
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-0.5">
+                  <div className="font-sans font-semibold text-slate-700 dark:text-slate-200">
+                    Supported .env Keys (drop any .env file)
+                  </div>
+                  <div>Firebase: FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_APP_ID</div>
+                  <div>Company API: EVOTEST_DB_URL, EVOTEST_WORKSPACE, EVOTEST_API_TOKEN</div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Appearance & Model Selection */}
+      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-200 dark:divide-slate-800">
+        <div className="p-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Interface Theme
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Smoothly switch between crisp light mode and low-glare dark mode.
+            </p>
+          </div>
+
+          <ThemeToggle
+            theme={preferences.theme}
+            onToggle={onToggleTheme}
+            showLabels
+            size="regular"
+          />
+        </div>
+
+        <div className="p-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Default Verification Model
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              All model inference runs strictly server-side through the EvoTest verification backend.{' '}
+              {geminiConfigured === true
+                ? 'Backend model connection is ready.'
+                : geminiConfigured === false
+                  ? 'Static analysis mode active until backend key is available.'
+                  : ''}
+            </p>
+          </div>
+
+          <select
+            aria-label="Default verification model"
+            value={preferences.defaultModel}
+            onChange={(e) =>
+              onUpdatePreferences({
+                ...preferences,
+                defaultModel: e.target.value as SupportedModel,
+              })
+            }
+            className="px-3 py-2 text-xs font-medium bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md text-slate-800 dark:text-slate-200"
+          >
+            <option value="gemini-4-hydrogen">Gemini 4 Flash (Balanced Depth)</option>
+            <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite (Low Latency)</option>
+          </select>
+        </div>
+      </section>
+
+      {/* Execution Safety & Governance */}
+      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-6">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-3">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+          Execution Safety &amp; Data Sovereignty Guarantees
+        </h3>
+        <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          <li>
+            • <span className="font-medium text-slate-800 dark:text-slate-200">Fresh Session Isolation:</span>{' '}
+            Every new session starts with an empty Short-Term Memory (STM) index so source files
+            never bleed across repositories.
+          </li>
+          <li>
+            • <span className="font-medium text-slate-800 dark:text-slate-200">1-Click Team Memory Sovereignty:</span>{' '}
+            Connect your own Firebase project or HTTPS Company Database API once, then share a team
+            setup link so teammates connect in a single click.
+          </li>
+          <li>
+            • <span className="font-medium text-slate-800 dark:text-slate-200">No Automatic Patch Application:</span>{' '}
+            Agents only generate patch proposals. Code changes apply strictly after explicit
+            developer approval and include instant rollback.
+          </li>
+        </ul>
+      </section>
+    </div>
+  );
+}
