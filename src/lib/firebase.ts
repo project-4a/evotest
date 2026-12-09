@@ -1,11 +1,24 @@
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore, type Firestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import type { CustomFirebaseConfig } from '../types/evotest';
 
+function createResilientFirestore(app: FirebaseApp, databaseId?: string): Firestore {
+  // Auto-detect long-polling prevents WebChannel [code=unavailable] errors behind proxies/iframes
+  const settings = { experimentalAutoDetectLongPolling: true };
+  return databaseId
+    ? initializeFirestore(app, settings, databaseId)
+    : initializeFirestore(app, settings);
+}
+
 const defaultApp = initializeApp(firebaseConfig);
-const defaultDb = getFirestore(defaultApp, firebaseConfig.firestoreDatabaseId);
+const defaultDb = createResilientFirestore(defaultApp, firebaseConfig.firestoreDatabaseId);
 const defaultAuth = getAuth(defaultApp);
 
 let customApp: FirebaseApp | null = null;
@@ -80,9 +93,7 @@ export async function configureActiveFirebase(
   );
 
   customApp = nextApp;
-  activeDb = customConfig.firestoreDatabaseId
-    ? getFirestore(nextApp, customConfig.firestoreDatabaseId)
-    : getFirestore(nextApp);
+  activeDb = createResilientFirestore(nextApp, customConfig.firestoreDatabaseId);
   activeAuth = getAuth(nextApp);
   activeProjectId = customConfig.projectId;
   usingCustomFirebase = true;
@@ -107,9 +118,7 @@ export async function testCustomFirebaseConnection(
       },
       probeName
     );
-    const probeDb = customConfig.firestoreDatabaseId
-      ? getFirestore(probeApp, customConfig.firestoreDatabaseId)
-      : getFirestore(probeApp);
+    const probeDb = createResilientFirestore(probeApp, customConfig.firestoreDatabaseId);
 
     await getDocFromServer(doc(probeDb, '_evotest_health', 'ping'));
     return {
@@ -119,13 +128,16 @@ export async function testCustomFirebaseConnection(
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     if (msg.includes('permission-denied') || msg.includes('Missing or insufficient permissions')) {
-      // Reaching Firestore and receiving a security rule response confirms live server reachability
       return {
         ok: true,
         message: `Reachable! Firestore project "${customConfig.projectId}" responded (sign in after saving to authorize reads/writes).`,
       };
     }
-    if (msg.includes('the client is offline') || msg.includes('Failed to get document')) {
+    if (
+      msg.includes('the client is offline') ||
+      msg.includes('unavailable') ||
+      msg.includes('Failed to get document')
+    ) {
       return {
         ok: false,
         message: `Could not reach Firestore for "${customConfig.projectId}". Verify projectId, apiKey, and Firestore Database ID.`,
@@ -195,20 +207,22 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-let connectionChecked = false;
-
 export async function testFirestoreConnection(): Promise<boolean> {
-  if (connectionChecked) return true;
-  connectionChecked = true;
+  // Only probe Firestore when the browser is online and a user is signed in
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
+  if (!getActiveAuth().currentUser) {
+    return true;
+  }
   try {
-    await getDocFromServer(doc(getActiveDb(), 'test', 'connection'));
+    await getDocFromServer(doc(getActiveDb(), 'users', getActiveAuth().currentUser!.uid));
     return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration: Firestore client is offline.');
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('the client is offline') || msg.includes('unavailable')) {
       return false;
     }
-    // Expected permission denial on test/connection confirms live server reachability
     return true;
   }
 }

@@ -10,6 +10,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import JSZip from 'jszip';
 import { analyzeProjectStructure, detectLanguageFromPath, sanitizeVirtualPath } from '../lib/staticAnalyzers';
 import type { CloudSessionSummary, ProjectFile, ProjectMetadata } from '../types/evotest';
 
@@ -69,16 +70,54 @@ export function ProjectsView({
         }
         const base64 = btoa(binary);
 
-        const response = await fetch('/api/projects/upload-zip', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filename: zipFile.name, base64 }),
-        });
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error || 'Failed to unpack ZIP archive.');
+        let serverHandled = false;
+        try {
+          const response = await fetch('/api/projects/upload-zip', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename: zipFile.name, base64 }),
+          });
+          if (
+            response.ok &&
+            (response.headers.get('content-type') || '').includes('application/json')
+          ) {
+            const data = await response.json();
+            onProjectImported(data.project, data.files);
+            serverHandled = true;
+          }
+        } catch {
+          serverHandled = false;
         }
-        onProjectImported(data.project, data.files);
+
+        if (serverHandled) return;
+
+        // Browser-side ZIP extraction fallback (for static hosts like GitHub Pages)
+        const archive = await JSZip.loadAsync(buffer);
+        const extractedFiles: ProjectFile[] = [];
+        let idx = 0;
+        for (const [entryName, entry] of Object.entries(archive.files)) {
+          if (entry.dir || extractedFiles.length >= 80) continue;
+          const safePath = sanitizeVirtualPath(entryName);
+          if (!safePath) continue;
+          const content = (await entry.async('string')).replace(/\r\n/g, '\n');
+          if (content.length > 180_000 || content.includes('\0')) continue;
+          idx += 1;
+          extractedFiles.push({
+            id: `zip_${idx}_${safePath.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48)}`,
+            path: safePath,
+            language: detectLanguageFromPath(safePath),
+            content,
+            originalContent: content,
+            lineCount: content.split('\n').length,
+          });
+        }
+        if (extractedFiles.length === 0) {
+          throw new Error('No readable source files were found inside that ZIP archive.');
+        }
+        extractedFiles.sort((a, b) => a.path.localeCompare(b.path));
+        const projName = zipFile.name.replace(/\.zip$/i, '') || 'uploaded-archive';
+        const meta = analyzeProjectStructure(extractedFiles, projName, 'upload', 'local');
+        onProjectImported(meta, extractedFiles);
         return;
       }
 

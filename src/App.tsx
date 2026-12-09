@@ -41,8 +41,20 @@ import {
   syncPatchActionToCloud,
   syncSessionToCloud,
 } from './lib/cloudSync';
-import { buildStmIndex, createRlExperience } from './lib/memoryEngine';
-import { analyzeProjectStructure, applyPatchToFile } from './lib/staticAnalyzers';
+import {
+  buildStmIndex,
+  createRlExperience,
+  createStmRetrievalLog,
+  retrieveStmChunks,
+  selectOptimalStrategy,
+} from './lib/memoryEngine';
+import {
+  analyzeProjectStructure,
+  applyPatchToFile,
+  orchestrateFindings,
+  runStaticAgentScan,
+  validateAppliedPatch,
+} from './lib/staticAnalyzers';
 import { downloadBugReport, type BugReportFormat } from './lib/bugReport';
 import { createSampleProjectFiles, SAMPLE_PROJECT_NAME } from './lib/sampleProject';
 import type {
@@ -685,68 +697,155 @@ export default function App() {
     setAgentStates(createInitialAgentStates());
 
     try {
-      const response = await fetch('/api/testing/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sessionId,
-          project,
-          files,
-          enabledAgents: activeAgents,
-          model: preferences.defaultModel,
-          ltmExperiences: ltmExperiences.slice(0, 60),
-        }),
-      });
-
-      if (!response.ok || !response.body) {
-        const errPayload = await response.json().catch(() => ({ error: 'Verification request failed.' }));
-        throw new Error(errPayload.error || `Server error (${response.status})`);
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
       let finalFindings: Finding[] = [];
       let finalConflicts: ConflictResolution[] = [];
       let finalSummary = '';
+      let usedStaticFallback = false;
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
+      let response: Response | null = null;
+      try {
+        response = await fetch('/api/testing/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId,
+            project,
+            files,
+            enabledAgents: activeAgents,
+            model: preferences.defaultModel,
+            ltmExperiences: ltmExperiences.slice(0, 60),
+          }),
+        });
+      } catch {
+        response = null;
+      }
 
-        for (const rawLine of lines) {
-          const trimmed = rawLine.trim();
-          if (!trimmed) continue;
-          const event = JSON.parse(trimmed) as Record<string, unknown>;
+      const contentType = response?.headers.get('content-type') || '';
+      if (
+        !response ||
+        response.status === 404 ||
+        response.status === 405 ||
+        contentType.includes('text/html')
+      ) {
+        // Static hosting fallback (e.g. GitHub Pages): run full STM + RL + Multi-Agent + Orchestrator in browser
+        usedStaticFallback = true;
+        const localChunks = buildStmIndex(files, 45, 6);
+        setStmChunks(localChunks);
+        const nextStates = createInitialAgentStates();
+        const localRetrievals: StmRetrievalLog[] = [];
+        const rawFindings: Finding[] = [];
+        const primaryLang = project.languages[0] || 'typescript';
 
-          if (event.type === 'stm_indexed' && Array.isArray(event.chunks)) {
-            setStmChunks(event.chunks as StmChunk[]);
-          } else if (event.type === 'progress' && event.agentStates) {
-            setAgentStates(event.agentStates as Record<AgentType | 'orchestrator', AgentProgress>);
-          } else if (event.type === 'stm_retrieval' && event.log) {
-            setStmRetrievals((prev) => [...prev, event.log as StmRetrievalLog]);
-          } else if (event.type === 'complete') {
-            finalFindings = (event.findings as Finding[]) || [];
-            finalConflicts = (event.conflicts as ConflictResolution[]) || [];
-            finalSummary = String(event.analysisSummary || '');
-            setFindings(finalFindings);
-            setConflicts(finalConflicts);
-            setAnalysisSummary(finalSummary);
-            if (Array.isArray(event.stmChunks)) setStmChunks(event.stmChunks as StmChunk[]);
-            if (Array.isArray(event.stmRetrievals)) {
-              setStmRetrievals(event.stmRetrievals as StmRetrievalLog[]);
-            }
-            if (event.agentStates) {
+        const agentQueries: Record<AgentType, string> = {
+          security: 'sql query exec eval token secret password md5 path readFile dangerouslySetInnerHTML',
+          green: 'for loop await query readFileSync filter find nested complexity performance',
+          qa: 'length <= >= divide zero null undefined jwt verify catch error boundary return',
+        };
+
+        for (const agent of ['security', 'green', 'qa'] as AgentType[]) {
+          if (!enabledAgents[agent]) {
+            nextStates[agent] = { ...nextStates[agent], status: 'skipped', message: 'Disabled for this run' };
+            continue;
+          }
+          const strat = selectOptimalStrategy(ltmExperiences, agent, primaryLang);
+          nextStates[agent] = {
+            ...nextStates[agent],
+            status: 'running',
+            strategyUsed: strat.strategy,
+            message: `Scanning codebase (${strat.strategy})...`,
+          };
+          setAgentStates({ ...nextStates });
+
+          const matched = retrieveStmChunks(localChunks, agentQueries[agent], 5);
+          const log = createStmRetrievalLog(agent, agentQueries[agent], matched);
+          localRetrievals.push(log);
+          setStmRetrievals([...localRetrievals]);
+
+          const found = runStaticAgentScan(files, agent, strat.strategy);
+          rawFindings.push(...found);
+          nextStates[agent] = {
+            ...nextStates[agent],
+            status: 'completed',
+            findingsCount: found.length,
+            message: `Completed static inspection (${found.length} findings)`,
+          };
+          setAgentStates({ ...nextStates });
+        }
+
+        nextStates.orchestrator = {
+          ...nextStates.orchestrator,
+          status: 'running',
+          message: 'Deduplicating findings and resolving inter-agent conflicts...',
+        };
+        setAgentStates({ ...nextStates });
+
+        const orchestrated = orchestrateFindings(files, rawFindings);
+        finalFindings = orchestrated.findings;
+        finalConflicts = orchestrated.conflicts;
+        finalSummary = `Browser static verification completed on ${project.name}: ${finalFindings.length} consolidated findings (${orchestrated.conflicts.length} conflicts resolved).`;
+
+        nextStates.orchestrator = {
+          ...nextStates.orchestrator,
+          status: 'completed',
+          findingsCount: finalFindings.length,
+          message: `Consolidated ${finalFindings.length} verified findings`,
+        };
+        setAgentStates({ ...nextStates });
+        setFindings(finalFindings);
+        setConflicts(finalConflicts);
+        setAnalysisSummary(finalSummary);
+      } else {
+        if (!response.ok || !response.body) {
+          const errPayload = await response
+            .json()
+            .catch(() => ({ error: 'Verification request failed.' }));
+          throw new Error(errPayload.error || `Server error (${response.status})`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+
+          for (const rawLine of lines) {
+            const trimmed = rawLine.trim();
+            if (!trimmed) continue;
+            const event = JSON.parse(trimmed) as Record<string, unknown>;
+
+            if (event.type === 'stm_indexed' && Array.isArray(event.chunks)) {
+              setStmChunks(event.chunks as StmChunk[]);
+            } else if (event.type === 'progress' && event.agentStates) {
               setAgentStates(event.agentStates as Record<AgentType | 'orchestrator', AgentProgress>);
+            } else if (event.type === 'stm_retrieval' && event.log) {
+              setStmRetrievals((prev) => [...prev, event.log as StmRetrievalLog]);
+            } else if (event.type === 'complete') {
+              finalFindings = (event.findings as Finding[]) || [];
+              finalConflicts = (event.conflicts as ConflictResolution[]) || [];
+              finalSummary = String(event.analysisSummary || '');
+              setFindings(finalFindings);
+              setConflicts(finalConflicts);
+              setAnalysisSummary(finalSummary);
+              if (Array.isArray(event.stmChunks)) setStmChunks(event.stmChunks as StmChunk[]);
+              if (Array.isArray(event.stmRetrievals)) {
+                setStmRetrievals(event.stmRetrievals as StmRetrievalLog[]);
+              }
+              if (event.agentStates) {
+                setAgentStates(event.agentStates as Record<AgentType | 'orchestrator', AgentProgress>);
+              }
+            } else if (event.type === 'error') {
+              throw new Error(String(event.error || 'Verification run failed.'));
             }
-          } else if (event.type === 'error') {
-            throw new Error(String(event.error || 'Verification run failed.'));
           }
         }
       }
+
+      void usedStaticFallback;
 
       if (memoryBackend.mode === 'company_api' && memoryBackend.companyDb) {
         setCloudSyncStatus('syncing');
@@ -843,16 +942,25 @@ export default function App() {
     try {
       const updatedFile = applyPatchToFile(targetFile, finding, finalCode);
 
-      const valRes = await fetch('/api/patches/validate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          beforeFile: targetFile,
-          afterFile: updatedFile,
-          finding,
-        }),
-      });
-      const validation: ValidationResult = await valRes.json();
+      let validation: ValidationResult;
+      try {
+        const valRes = await fetch('/api/patches/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            beforeFile: targetFile,
+            afterFile: updatedFile,
+            finding,
+          }),
+        });
+        if (valRes.ok && (valRes.headers.get('content-type') || '').includes('application/json')) {
+          validation = (await valRes.json()) as ValidationResult;
+        } else {
+          validation = validateAppliedPatch(targetFile, updatedFile, finding);
+        }
+      } catch {
+        validation = validateAppliedPatch(targetFile, updatedFile, finding);
+      }
 
       const updatedFinding: Finding = {
         ...finding,
