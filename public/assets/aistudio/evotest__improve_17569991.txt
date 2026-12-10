@@ -1,0 +1,870 @@
+EvoTest – Complete Implementation & Enhancement Prompt
+
+1. Project Overview
+
+You are working on EvoTest, an open-source, free-first, modular AI-assisted software testing platform.
+
+The goal is to build a reliable, intelligent software testing platform that can analyse websites and software projects, identify bugs and vulnerabilities, evaluate code efficiency, and provide actionable recommendations and patches.
+
+EvoTest must use a hybrid AI architecture combining local AI models, established security and testing tools, and an external AI API as the central orchestrator.
+
+Do not turn this into a basic chatbot that simply reviews code. It must perform actual testing using appropriate tools and validate its findings.
+
+Before making changes:
+
+- Inspect the complete existing codebase.
+- Understand the current frontend, backend, APIs, database, and project structure.
+- Identify existing working functionality.
+- Preserve existing features unless improvements are necessary.
+- Do not unnecessarily rewrite working components.
+- Identify architectural problems before implementing changes.
+
+2. Core Testing Architecture
+
+EvoTest must contain three specialised testing modules coordinated by a central AI orchestrator.
+
+Module 1: Green Computing and Code Efficiency Agent
+
+Purpose: Evaluate software code for efficiency, performance, resource consumption, and sustainability.
+
+Responsibilities:
+
+- Analyse source code for inefficient implementations.
+- Identify unnecessary loops, redundant operations, repeated calculations, and inefficient algorithms.
+- Identify opportunities for algorithmic optimisation.
+- Compare alternative implementations where practical.
+- Identify unnecessary memory consumption.
+- Detect inefficient database queries and API calls.
+- Identify unnecessary network requests.
+- Suggest optimisations that reduce computational overhead.
+- Evaluate code complexity where possible.
+- Identify potential performance bottlenecks.
+
+Output:
+
+- File and line references.
+- Identified inefficiency.
+- Explanation of its impact.
+- Suggested optimised implementation.
+- Expected improvement, only when measurable or defensibly estimated.
+- Performance and resource-efficiency observations.
+
+Important:
+Do not assume shorter code is automatically better code. Prioritise execution efficiency, readability, maintainability, and resource consumption.
+
+Use static analysis and benchmarking tools where appropriate rather than relying entirely on AI-generated opinions.
+
+Module 2: Security and Penetration Testing Agent
+
+Purpose: Identify actual security vulnerabilities in websites and software projects.
+
+Responsibilities:
+
+- Analyse application security.
+- Identify common web vulnerabilities.
+- Check for SQL injection risks.
+- Check for cross-site scripting (XSS).
+- Identify insecure authentication and session management.
+- Identify exposed secrets and API keys.
+- Detect insecure configurations.
+- Check HTTP security headers.
+- Identify insecure dependencies.
+- Examine access-control weaknesses.
+- Identify unsafe file uploads and input-handling practices.
+- Recommend security patches.
+
+Integrate established security tools where appropriate, such as:
+
+- OWASP ZAP.
+- Semgrep.
+- Bandit.
+- Trivy.
+- Gitleaks.
+- Dependency vulnerability scanners.
+
+Use tools according to the target technology and testing requirements.
+
+Important security requirements:
+
+- Only scan targets explicitly authorised by the user.
+- Use safe testing configurations.
+- Never perform destructive testing without explicit permission.
+- Do not expose discovered secrets in reports.
+- Distinguish confirmed vulnerabilities from potential risks.
+- Include evidence and remediation recommendations.
+- Do not claim a vulnerability has been verified unless an appropriate verification method supports it.
+
+Module 3: QA, Functional Testing and UI/UX Agent
+
+Purpose: Evaluate the functionality, usability, accessibility, and interface quality of applications.
+
+Responsibilities:
+
+Functional testing:
+
+- Test buttons and interactive elements.
+- Check forms and input validation.
+- Identify broken links.
+- Identify navigation failures.
+- Check page loading and rendering.
+- Detect JavaScript errors.
+- Check API integration failures.
+- Identify missing or malfunctioning functionality.
+- Test important user workflows.
+
+UI/UX testing:
+
+- Evaluate visual consistency.
+- Check responsive design.
+- Identify layout problems.
+- Detect overlapping elements.
+- Identify unreadable text and poor contrast.
+- Evaluate navigation and usability.
+- Identify accessibility problems.
+- Check mobile and desktop layouts.
+
+Integrate tools such as:
+
+- Playwright.
+- Lighthouse.
+- axe-core.
+- Appropriate browser automation and testing utilities.
+
+Output:
+
+- Test case.
+- Expected result.
+- Actual result.
+- Pass/fail status.
+- Evidence or reproduction steps.
+- Severity.
+- Suggested correction.
+
+3. Central AI Orchestrator
+
+The central orchestrator is the intelligence layer of EvoTest.
+
+Use a developer-configured external AI API, such as Gemini, OpenAI, or Claude, depending on available configuration.
+
+The orchestrator is NOT a fourth specialised testing agent.
+
+Its responsibilities are:
+
+1. Receive the user's testing request.
+2. Understand the uploaded project or target website.
+3. Determine which testing modules are required.
+4. Coordinate the three specialised agents.
+5. Collect their results.
+6. Analyse and cross-check findings.
+7. Identify duplicate findings.
+8. Detect contradictory recommendations.
+9. Reject unsupported AI-generated findings.
+10. Validate findings against available evidence.
+11. Compare current findings with historical testing memory.
+12. Prioritise issues based on severity and impact.
+13. Localise bugs to relevant files, components, and lines.
+14. Generate actionable fixes and recommendations.
+15. Produce a consolidated testing report.
+
+The orchestrator must perform a second-pass review of findings.
+
+It must distinguish:
+
+- Confirmed issues.
+- Potential issues.
+- False positives.
+- Previously identified issues.
+- Newly discovered issues.
+- Issues that require manual verification.
+
+Never fabricate testing results.
+
+4. Hybrid AI Architecture
+
+Implement a hybrid architecture instead of depending entirely on external AI APIs.
+
+Local AI
+
+Use local AI models for tasks such as:
+
+- Initial code analysis.
+- Basic classification.
+- Code summarisation.
+- Identifying relevant files.
+- Grouping similar findings.
+- Basic issue categorisation.
+- Preliminary explanation generation.
+
+Prefer lightweight, open-source models compatible with local hardware.
+
+Possible technologies:
+
+- Ollama.
+- llama.cpp.
+- ONNX Runtime.
+- Google AI Edge, where suitable.
+
+Local AI must be optional and configurable.
+
+Do not make the application unusable when a local model is unavailable.
+
+Actual Testing Tools
+
+Use specialised tools for real testing:
+
+- Static analysis.
+- Security scanning.
+- Browser automation.
+- Performance testing.
+- Accessibility testing.
+- Dependency analysis.
+
+AI should interpret and consolidate the results rather than pretending to replace these tools.
+
+External AI API
+
+Use the external AI API for:
+
+- Complex reasoning.
+- Cross-agent result analysis.
+- Finding relationships between bugs.
+- Historical comparison.
+- Patch suggestions.
+- Final report generation.
+
+Implement:
+
+- Environment-based API configuration.
+- Secure API-key handling.
+- Error handling.
+- Rate-limit handling.
+- Request timeouts.
+- Graceful fallback when the API is unavailable.
+
+Never expose API keys in frontend code, public repositories, or browser network responses.
+
+5. Historical Testing Memory – Essential Feature
+
+EvoTest must have a persistent memory system.
+
+It must remember previous testing sessions and use historical findings to improve future testing.
+
+This is a core feature, not an optional chatbot conversation history.
+
+What should be remembered?
+
+Store structured information such as:
+
+- Previous testing sessions.
+- Project identifiers.
+- Project versions or commit hashes.
+- Previously identified bugs.
+- Vulnerability descriptions.
+- Bug locations.
+- Error patterns.
+- Previous fixes.
+- Fix verification results.
+- False positives.
+- Testing configurations.
+- Previous performance observations.
+- Repeated UI/UX issues.
+- Historical test results.
+
+How historical memory should work
+
+When a user submits a project for testing:
+
+1. Identify the project using a stable project identifier.
+2. Retrieve relevant historical testing records.
+3. Compare the current project with previous versions when possible.
+4. Identify previously encountered bugs.
+5. Search for similar error patterns.
+6. Identify previously fixed issues that may have returned.
+7. Identify new issues.
+8. Provide historical context to the orchestrator.
+9. Use the historical information to improve prioritisation and recommendations.
+
+Example
+
+During the first testing session:
+
+EvoTest identifies an authentication-related bug in a particular file.
+
+The user reviews and applies the suggested fix.
+
+During a later testing session, a similar authentication bug appears in the same project.
+
+EvoTest should:
+
+- Recognise the similarity.
+- Retrieve the previous finding.
+- Show the earlier fix.
+- Check whether the previous problem has returned.
+- Compare the old and new implementations.
+- Explain whether this is a regression or a related but different issue.
+
+Memory design
+
+Use a persistent database such as SQLite or PostgreSQL, depending on the existing architecture.
+
+Consider:
+
+- Structured historical records.
+- Semantic similarity search using embeddings.
+- Project-level memory.
+- Session-level memory.
+- Finding-level memory.
+- Version-aware history.
+
+Do not rely solely on vector embeddings. Exact identifiers, file paths, issue types, and other structured fields must also be searchable.
+
+Include:
+
+- Memory retrieval.
+- Memory updates.
+- Duplicate detection.
+- Historical comparison.
+- Data retention controls.
+- Ability to view and delete historical records.
+
+The memory system must survive application restarts and must not lose records when a new testing session begins.
+
+6. Self-Testing and Self-Improvement of EvoTest
+
+This is an especially important requirement.
+
+EvoTest itself must not become an insecure, inefficient, or poorly tested application.
+
+The platform must be able to evaluate its own codebase using its testing modules.
+
+Create a self-testing workflow.
+
+Self-security testing
+
+Run appropriate security checks against EvoTest's own codebase.
+
+Check:
+
+- Exposed secrets.
+- Vulnerable dependencies.
+- Unsafe API endpoints.
+- Authentication and authorisation.
+- Input validation.
+- File upload security.
+- Security headers.
+- Configuration weaknesses.
+
+Self-performance testing
+
+Evaluate:
+
+- Frontend loading performance.
+- Backend response times.
+- Database query efficiency.
+- Unnecessary network requests.
+- Memory consumption.
+- CPU-intensive operations.
+- Unnecessary background tasks.
+- Bundle size and code efficiency.
+
+Self-QA testing
+
+Test:
+
+- Every important page.
+- All navigation links.
+- Buttons and interactive components.
+- Forms.
+- Upload functionality.
+- API connections.
+- Testing workflows.
+- Error handling.
+- Responsive layouts.
+- Mobile usability.
+
+Self-testing automation
+
+Create a repeatable validation workflow that can run:
+
+- Before deployment.
+- After significant code changes.
+- Through GitHub Actions.
+- Manually through the developer interface.
+
+Display the self-testing results separately from the results of user-submitted projects.
+
+Do not claim that EvoTest is completely secure simply because its own tests pass.
+
+7. Upload and Testing Workflow
+
+Support two primary testing methods.
+
+Method A: Project Upload
+
+Allow users to upload:
+
+- ZIP files.
+- Supported source-code project folders through the available upload mechanism.
+
+The platform should:
+
+1. Validate uploaded files.
+2. Safely extract ZIP files.
+3. Reject dangerous archive paths and unsupported content.
+4. Identify the programming languages and frameworks.
+5. Analyse the project structure.
+6. Identify relevant source files.
+7. Run appropriate testing modules.
+8. Send findings to the orchestrator.
+9. Retrieve relevant historical memory.
+10. Generate a consolidated report.
+
+Method B: Website URL
+
+Allow users to enter a website URL.
+
+The platform should:
+
+1. Validate the URL.
+2. Verify the target is authorised for testing.
+3. Inspect accessible pages.
+4. Perform appropriate browser-based tests.
+5. Run safe security checks.
+6. Evaluate performance.
+7. Evaluate UI/UX and accessibility.
+8. Consolidate findings.
+9. Generate a report.
+
+Protect the backend against SSRF, unsafe redirects, access to private network addresses, localhost, cloud metadata endpoints, and other dangerous targets.
+
+8. Consolidated Testing Report
+
+Create a professional testing report containing:
+
+Overall Summary
+
+- Project name.
+- Testing session ID.
+- Testing date.
+- Technologies detected.
+- Modules executed.
+- Overall testing status.
+
+Findings Summary
+
+- Total findings.
+- Critical issues.
+- High-severity issues.
+- Medium-severity issues.
+- Low-severity issues.
+- Informational findings.
+
+Detailed Findings
+
+For every issue include:
+
+- Unique finding ID.
+- Module.
+- Issue title.
+- Severity.
+- Description.
+- Evidence.
+- Affected file or URL.
+- Relevant line numbers where available.
+- Reproduction steps.
+- Suggested solution.
+- Suggested code patch, where appropriate.
+- Verification status.
+- Historical comparison, if applicable.
+
+Historical Comparison
+
+Show:
+
+- New issues.
+- Resolved issues.
+- Recurring issues.
+- Previously identified issues.
+- Regressions.
+- Unverified historical matches.
+
+Recommendations
+
+Provide prioritised recommendations based on security, functionality, performance, and overall impact.
+
+Allow reports to be exported in useful formats such as PDF, CSV, and JSON.
+
+9. Developer Approval and Patch Management
+
+EvoTest must never silently modify user projects.
+
+The workflow must be:
+
+1. Identify an issue.
+2. Explain the issue.
+3. Generate a suggested patch.
+4. Show the original and proposed code.
+5. Explain the expected effect.
+6. Allow the developer to review and approve.
+7. Apply changes only after explicit approval.
+8. Run relevant tests again.
+9. Record the outcome in historical memory.
+
+Support:
+
+- Approve.
+- Reject.
+- Edit suggestion.
+- Apply individual patches.
+- Review changes.
+- Revert changes where possible.
+
+Never automatically deploy or overwrite user code.
+
+10. Frontend and User Experience
+
+Maintain a modern, professional, minimal, premium-looking interface.
+
+Design direction:
+
+- Black and white visual theme.
+- Clean typography.
+- Consistent spacing.
+- Subtle animations.
+- Smooth transitions.
+- Clear information hierarchy.
+- Minimal visual clutter.
+- Professional dashboard.
+- Responsive mobile and desktop layouts.
+
+Required interface sections:
+
+1. Dashboard.
+2. New Testing Session.
+3. Upload Project.
+4. Website URL Testing.
+5. Green Computing.
+6. Security Testing.
+7. QA and UI/UX Testing.
+8. Consolidated Reports.
+9. Historical Testing Memory.
+10. Finding Details.
+11. Patch Review.
+12. Settings.
+
+Make the three testing modules visually distinct but part of one unified platform.
+
+The interface should communicate actual testing progress and results rather than displaying fake progress indicators.
+
+Include appropriate loading, empty, success, and error states.
+
+11. Open-Source and Free-First Requirements
+
+Prioritise:
+
+- Open-source libraries.
+- Free security tools.
+- Free testing frameworks.
+- Local inference where practical.
+- Configurable external AI providers.
+- Minimal infrastructure costs.
+
+Avoid unnecessary paid services.
+
+Do not make paid APIs mandatory for basic testing functionality.
+
+Clearly document which features require external API access and which can run locally.
+
+12. Security Requirements for the EvoTest Platform
+
+The platform itself must follow secure development practices.
+
+Implement:
+
+- Server-side API-key storage.
+- Environment variables.
+- Input validation.
+- Output encoding.
+- Secure file handling.
+- Authentication and authorisation where required.
+- Rate limiting.
+- Secure CORS configuration.
+- Protection against SSRF.
+- Protection against path traversal.
+- Dependency auditing.
+- Secure error handling.
+- Appropriate security headers.
+- Safe logging.
+- Database access controls.
+
+Never expose:
+
+- API keys.
+- Passwords.
+- Access tokens.
+- Internal secrets.
+- Sensitive user-uploaded source code in public responses.
+
+Do not introduce new vulnerabilities while implementing additional functionality.
+
+13. Code Quality and Maintainability
+
+Follow these principles:
+
+- Modular architecture.
+- Separation of concerns.
+- Reusable components.
+- Clean API design.
+- Proper error handling.
+- Consistent naming.
+- Type safety where supported.
+- Avoid duplicated logic.
+- Avoid unnecessary dependencies.
+- Avoid oversized components.
+- Avoid hardcoded secrets.
+- Avoid unnecessary background processing.
+
+Ensure that all three agents can be maintained and improved independently.
+
+Document important architectural decisions.
+
+14. GitHub Deployment and Verification
+
+After implementing all changes, ensure the application is ready for GitHub deployment.
+
+Inspect the existing repository and deployment configuration before modifying anything.
+
+Requirements:
+
+- Correct project structure.
+- Correct dependency files.
+- Correct build configuration.
+- Correct environment-variable documentation.
+- No committed API keys or secrets.
+- Working production build.
+- Correct frontend-to-backend API configuration.
+- Correct routing and asset paths.
+- Correct CORS configuration.
+- Correct backend deployment configuration.
+- Appropriate database persistence.
+- Appropriate upload storage configuration.
+
+GitHub Actions
+
+Create or improve CI workflows to perform:
+
+1. Dependency installation.
+2. Linting.
+3. Type checking, where applicable.
+4. Frontend build.
+5. Backend tests.
+6. Security checks.
+7. Dependency vulnerability checks.
+8. Automated QA tests where practical.
+
+Deployment verification
+
+Do not stop after generating code.
+
+Actually verify:
+
+- Production build completes successfully.
+- The frontend loads from the deployed URL.
+- Static assets load correctly.
+- Frontend-to-backend communication works.
+- API endpoints respond correctly.
+- No missing environment variables.
+- No browser console errors.
+- No broken navigation.
+- No deployment routing errors.
+- No critical functionality is broken.
+
+If GitHub Pages is being used, remember that it hosts static frontend files and cannot independently host a Python/Node backend, database, or local AI model.
+
+Configure the frontend to communicate with the separately deployed backend.
+
+If the existing deployment architecture is unsuitable, explain the problem and recommend a compatible free-first hosting architecture.
+
+Never claim that deployment works without actually verifying the deployed application.
+
+Provide the final working GitHub repository URL and deployed application URL when available.
+
+15. Final Implementation Instructions
+
+Work systematically.
+
+Phase 1: Audit
+
+Inspect the existing application and identify what is already implemented, what is incomplete, and what is broken.
+
+Phase 2: Architecture
+
+Design the hybrid architecture and identify the required integrations.
+
+Phase 3: Implementation
+
+Implement the missing functionality without unnecessarily damaging existing working features.
+
+Phase 4: Integration
+
+Connect all three testing agents, the central orchestrator, the local AI layer, the external AI provider, and historical memory.
+
+Phase 5: Self-Testing
+
+Run security, performance, functional, and UI/UX checks against EvoTest itself.
+
+Fix the issues discovered.
+
+Phase 6: Regression Testing
+
+Repeat relevant tests after fixes and verify that existing functionality still works.
+
+Phase 7: Deployment
+
+Prepare the application for GitHub and the appropriate frontend/backend hosting environment.
+
+Phase 8: Final Verification
+
+Verify the actual production deployment.
+
+16. Final Deliverables
+When finished, provide:
+Summary of existing functionality.
+Summary of new functionality.
+Final architecture.
+Updated project structure.
+Implemented testing tools.
+Local AI integration details.
+External AI API configuration instructions.
+Historical memory architecture.
+Database structure.
+Security improvements.
+Performance improvements.
+Self-testing results.
+Automated testing results.
+Deployment instructions.
+GitHub repository link.
+Working deployed website link.
+Known limitations and unfinished features.
+For every incomplete feature, clearly explain why it is incomplete and what is required to finish it.
+MOST IMPORTANT INSTRUCTIONS
+Do not merely redesign the frontend and leave the backend incomplete.
+Do not replace actual testing tools with AI-generated claims.
+Do not pretend a scan has been performed when it has not.
+Do not remove the persistent historical memory feature.
+Do not treat the orchestrator as a fourth testing agent.
+Do not automatically modify developer projects.
+Do not expose API keys.
+Do not introduce security vulnerabilities.
+Do not sacrifice performance for unnecessary AI functionality.
+Do not break existing working features.
+Do not claim GitHub deployment is successful without verification.
+The final goal is to build EvoTest as a functional, modular, hybrid AI-assisted software testing platform that tests user applications, learns from historical testing sessions, and continuously validates its own security, efficiency, and quality.
+Prioritise correctness, verifiable results, security, maintainability, and actual working functionality over impressive-looking demonstrations.
+
+17. STRICT ZERO-COST POLICY – NON-NEGOTIABLE
+
+The entire EvoTest application must be designed to operate without requiring the developer to spend money.
+
+This is a strict requirement, not merely a preference.
+
+A. No automatic charges
+
+- Never integrate a paid API or subscription by default.
+- Never automatically upgrade a hosting plan.
+- Never enable pay-as-you-go billing.
+- Never add paid services without explicit developer approval.
+- Never require a credit card for core functionality.
+- Never assume that a free trial is a permanent free service.
+- Never introduce hidden subscriptions or recurring costs.
+
+B. AI usage restrictions
+
+- Prioritise local AI inference.
+- Gemini API may be used only through its available free tier.
+- Make the AI provider configurable.
+- Do not automatically switch to a paid model when free quotas are exhausted.
+- If the free quota is exhausted, pause AI-dependent functionality and display a clear message.
+- Preserve all non-AI testing functionality.
+
+C. Hosting restrictions
+
+- Use only hosting plans that explicitly cost ₹0.
+- Do not select paid compute instances.
+- Do not enable automatic paid scaling.
+- Do not purchase domains, storage, databases or additional services.
+- If a free hosting quota is exhausted, suspend the affected operation instead of incurring charges.
+- Clearly explain any free-tier limitations.
+
+D. Database and storage
+
+- Prefer SQLite and self-hosted storage initially.
+- Do not introduce paid managed databases.
+- Ensure historical testing memory is persistent.
+- Never use ephemeral storage as the only permanent storage mechanism.
+- Provide database backup and restoration functionality.
+
+E. Usage and spending protection
+
+Implement a configuration system with:
+
+ALLOW_PAID_SERVICES=false
+ALLOW_PAID_AI=false
+ALLOW_PAID_HOSTING=false
+ALLOW_AUTOMATIC_UPGRADES=false
+
+These must default to false.
+
+When a feature requires a paid service:
+
+1. Stop the operation.
+2. Explain why it cannot continue under the zero-cost configuration.
+3. Offer a free alternative if available.
+4. Never activate a paid service automatically.
+
+F. Dependency restrictions
+
+Before adding any dependency or external service:
+
+- Check its licence.
+- Check whether it has a genuinely usable free tier.
+- Identify any usage restrictions.
+- Identify any mandatory payment requirements.
+- Avoid dependencies that introduce unexpected billing.
+
+G. Zero-cost deployment
+
+Prepare the application for deployment using genuinely free services.
+
+Document:
+
+- Hosting provider.
+- Hosting plan.
+- Database provider.
+- AI provider.
+- Storage method.
+- Free-tier limits.
+- Whether a payment method is required.
+- Whether overage billing is possible.
+
+Do not claim a service is free without checking its current pricing and restrictions.
+
+H. Final zero-cost audit
+
+Before declaring the project complete, provide a ZERO-COST AUDIT.
+
+The audit must confirm:
+
+1. No paid API is mandatory.
+2. No paid hosting service is configured.
+3. No automatic billing is enabled.
+4. No automatic paid upgrade is possible through the application.
+5. No paid dependency is mandatory.
+6. All core features have a free execution path.
+7. AI quota exhaustion does not trigger paid usage.
+8. Hosting quota exhaustion does not trigger paid usage.
+9. Database and historical memory have a viable persistent storage solution.
+
+If any requirement cannot be satisfied, identify it clearly.
+
+Final rule: When free resources are exhausted, EvoTest must stop or degrade gracefully, never spend money automatically.

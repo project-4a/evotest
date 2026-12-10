@@ -46,6 +46,28 @@ function agentLabel(agent: AgentType): string {
   return 'Functional QA';
 }
 
+function historicalBadgeMeta(status?: Finding['historicalStatus']): { label: string; className: string } | null {
+  if (status === 'regression') {
+    return {
+      label: 'Regression',
+      className: 'text-red-700 dark:text-red-400 border-red-500/30 bg-red-500/10',
+    };
+  }
+  if (status === 'recurring') {
+    return {
+      label: 'Recurring',
+      className: 'text-amber-700 dark:text-amber-300 border-amber-500/30 bg-amber-500/10',
+    };
+  }
+  if (status === 'similar_historical') {
+    return {
+      label: 'Similar History',
+      className: 'text-[#09090b] dark:text-[#FAFAFA] border-black/15 dark:border-white/20 bg-black/[0.04] dark:bg-white/[0.08]',
+    };
+  }
+  return null;
+}
+
 export function FindingsWorkspace({
   scopeAgent,
   findings,
@@ -231,16 +253,29 @@ export function FindingsWorkspace({
                           {finding.issueCode}
                         </td>
                         <td className="py-3 px-4 max-w-md">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onSelectFinding(finding.id);
-                              setInspectedFilePath(finding.filePath);
-                            }}
-                            className="text-left font-medium text-[#09090b] dark:text-[#FAFAFA] hover:underline transition-colors"
-                          >
-                            {finding.title}
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSelectFinding(finding.id);
+                                setInspectedFilePath(finding.filePath);
+                              }}
+                              className="text-left font-medium text-[#09090b] dark:text-[#FAFAFA] hover:underline transition-colors"
+                            >
+                              {finding.title}
+                            </button>
+                            {(() => {
+                              const badge = historicalBadgeMeta(finding.historicalStatus);
+                              if (!badge) return null;
+                              return (
+                                <span
+                                  className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono border rounded ${badge.className}`}
+                                >
+                                  {badge.label}
+                                </span>
+                              );
+                            })()}
+                          </div>
                         </td>
                         <td className="py-3 px-4 text-xs text-[#52525B] dark:text-[#A1A1AA] whitespace-nowrap">
                           {agentLabel(finding.agent)}
@@ -380,12 +415,25 @@ export function FindingsWorkspace({
               <h3 className="font-display text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA] leading-snug">
                 {selectedFinding.title}
               </h3>
-              <div className="text-xs text-[#52525B] dark:text-[#A1A1AA] font-mono">
-                {selectedFinding.filePath}:L{selectedFinding.startLine}-L{selectedFinding.endLine}
-                {' · '}
+              <div className="text-xs text-[#52525B] dark:text-[#A1A1AA] font-mono flex flex-wrap items-center gap-1.5">
+                <span>
+                  {selectedFinding.filePath}:L{selectedFinding.startLine}-L{selectedFinding.endLine}
+                </span>
+                <span>·</span>
                 <span className={`capitalize font-sans ${PATCH_STATUS_STYLE[selectedFinding.patchStatus]}`}>
                   {selectedFinding.patchStatus.replace('_', ' ')}
                 </span>
+                {(() => {
+                  const badge = historicalBadgeMeta(selectedFinding.historicalStatus);
+                  if (!badge) return null;
+                  return (
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono border rounded ${badge.className}`}
+                    >
+                      {badge.label}
+                    </span>
+                  );
+                })()}
               </div>
             </div>
 
@@ -453,6 +501,27 @@ export function FindingsWorkspace({
                   {selectedFinding.recommendation}
                 </p>
               </div>
+
+              {selectedFinding.historicalNote && (
+                <div className="p-3 bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10 rounded-lg space-y-2">
+                  <div className="font-semibold text-[#09090b] dark:text-[#FAFAFA]">
+                    Historical Memory Comparison
+                  </div>
+                  <p className="text-[#52525B] dark:text-[#A1A1AA] leading-relaxed">
+                    {selectedFinding.historicalNote}
+                  </p>
+                  {selectedFinding.previousFixSnippet && (
+                    <div>
+                      <div className="text-[11px] font-medium text-[#09090b] dark:text-[#FAFAFA] mb-1">
+                        Earlier Approved Fix Reference
+                      </div>
+                      <pre className="p-2.5 bg-[#FAF9F6] dark:bg-[#09090b] border border-black/[0.08] dark:border-white/10 rounded font-mono text-[11px] text-[#09090b] dark:text-[#FAFAFA] overflow-x-auto whitespace-pre-wrap">
+                        {selectedFinding.previousFixSnippet}
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {selectedFinding.orchestratorNotes && (
                 <div className="p-3 bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10 rounded-lg">

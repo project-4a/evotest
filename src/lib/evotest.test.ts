@@ -303,3 +303,216 @@ test('smartDetectMemoryInput auto-detects .env Firebase, .env Company API, bare 
     assert.equal(bareUrl.label, 'Company DB · memory.acme.dev');
   }
 });
+
+test('Zero-cost guardrails default to false, block paid-only models, and pause cleanly on quota exhaustion', async () => {
+  const {
+    clearExternalAiQuotaPause,
+    getExternalAiQuotaState,
+    getZeroCostConfig,
+    markExternalAiQuotaExhausted,
+    normalizeFreeModel,
+  } = await import('../server/zeroCost');
+
+  const cfg = getZeroCostConfig();
+  assert.equal(cfg.allowPaidServices, false);
+  assert.equal(cfg.allowPaidAi, false);
+  assert.equal(cfg.allowPaidHosting, false);
+  assert.equal(cfg.allowAutomaticUpgrades, false);
+
+  const free1 = normalizeFreeModel('gemini-4-hydrogen');
+  assert.equal(free1.allowed, true);
+  assert.equal(free1.model, 'gemini-4-hydrogen');
+
+  const free2 = normalizeFreeModel('gemini-3.5-flash-lite');
+  assert.equal(free2.allowed, true);
+  assert.equal(free2.model, 'gemini-3.5-flash-lite');
+
+  const legacyAlias = normalizeFreeModel('gemini-3.1-flash-lite');
+  assert.equal(legacyAlias.allowed, true);
+  assert.equal(legacyAlias.model, 'gemini-3.5-flash-lite');
+
+  const paidBlocked = normalizeFreeModel('gemini-4-carbon');
+  assert.equal(paidBlocked.allowed, false);
+  assert.ok(paidBlocked.reason?.includes('ALLOW_PAID_AI=false'));
+
+  markExternalAiQuotaExhausted('Test quota limit reached', 5);
+  assert.equal(getExternalAiQuotaState().paused, true);
+  clearExternalAiQuotaPause();
+  assert.equal(getExternalAiQuotaState().paused, false);
+});
+
+test('SSRF validator blocks loopback, private, and metadata targets and redactSecrets strips credentials', async () => {
+  const {
+    isPrivateOrReservedIp,
+    redactSecrets,
+    resolveConfinedPath,
+    validateExternalTargetUrl,
+  } = await import('../server/security');
+
+  assert.equal(isPrivateOrReservedIp('127.0.0.1'), true);
+  assert.equal(isPrivateOrReservedIp('10.0.0.1'), true);
+  assert.equal(isPrivateOrReservedIp('172.16.5.2'), true);
+  assert.equal(isPrivateOrReservedIp('192.168.1.10'), true);
+  assert.equal(isPrivateOrReservedIp('169.254.169.254'), true);
+  assert.equal(isPrivateOrReservedIp('::1'), true);
+  assert.equal(isPrivateOrReservedIp('::ffff:127.0.0.1'), true);
+  assert.equal(isPrivateOrReservedIp('93.184.216.34'), false);
+
+  const rLocal = await validateExternalTargetUrl('http://localhost:3000');
+  assert.equal(rLocal.ok, false);
+  const rMeta = await validateExternalTargetUrl('http://169.254.169.254/latest/meta-data/');
+  assert.equal(rMeta.ok, false);
+  const rGoogleMeta = await validateExternalTargetUrl('http://metadata.google.internal/');
+  assert.equal(rGoogleMeta.ok, false);
+  const rProto = await validateExternalTargetUrl('file:///etc/passwd');
+  assert.equal(rProto.ok, false);
+
+  const rPublic = await validateExternalTargetUrl('https://93.184.216.34/status');
+  assert.equal(rPublic.ok, true);
+
+  assert.equal(resolveConfinedPath('/tmp/evotest', '../../etc/passwd'), null);
+  assert.ok(resolveConfinedPath('/tmp/evotest', 'src/App.tsx')?.endsWith('src/App.tsx'));
+
+  const redacted = redactSecrets(
+    'token="sk_live_abcdefghijklmno1234" Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig password="SuperSecretPassword123"'
+  );
+  assert.ok(!redacted.includes('abcdefghijklmno1234'));
+  assert.ok(!redacted.includes('eyJhbGciOiJIUzI1NiJ9'));
+  assert.ok(!redacted.includes('SuperSecretPassword123'));
+});
+
+test('Website URL auditor detects security, green efficiency, and QA/accessibility defects safely', async () => {
+  const { auditWebsiteResponse } = await import('../server/urlAuditor');
+
+  const html = `<html><head><script src="/app.js"></script></head><body><img src="/logo.png"><a href="javascript:void(0)">Click</a><!-- sk_live_1234567890abcdefgh --></body></html>`;
+  const result = auditWebsiteResponse({
+    requestedUrl: 'https://example.org/',
+    finalUrl: 'https://example.org/',
+    status: 200,
+    headers: { 'x-powered-by': 'Express' },
+    setCookieHeaders: ['session=abc123; Path=/'],
+    body: html,
+    bytesRead: 32_000,
+    durationMs: 1850,
+    redirectCount: 0,
+    enabledAgents: ['security', 'green', 'qa'],
+  });
+
+  assert.equal(result.project.sourceType, 'url');
+  assert.equal(result.telemetry.httpsEnforced, true);
+  assert.ok(result.findings.some((f) => f.agent === 'security' && /HSTS/i.test(f.title)));
+  assert.ok(result.findings.some((f) => f.agent === 'security' && /CSP/i.test(f.title)));
+  assert.ok(result.findings.some((f) => f.agent === 'security' && f.severity === 'critical'));
+  assert.ok(result.findings.some((f) => f.agent === 'green' && /Slow initial document/i.test(f.title)));
+  assert.ok(result.findings.some((f) => f.agent === 'green' && /Uncompressed/i.test(f.title)));
+  assert.ok(result.findings.some((f) => f.agent === 'qa' && /viewport/i.test(f.title)));
+  assert.ok(result.findings.some((f) => f.agent === 'qa' && /alt attribute/i.test(f.title)));
+  // Ensure discovered secret was redacted in the virtual HTML snapshot
+  const htmlFile = result.files.find((f) => f.path === 'snapshot/index.html')!;
+  assert.ok(!htmlFile.content.includes('1234567890abcdefgh'));
+});
+
+test('Persistent SQLite historical memory tracks recurring issues, regressions, resolved issues, separation of self-tests, and backup/restore', async () => {
+  const { HistoricalMemoryDb } = await import('../server/historyDb');
+
+  const db = new HistoricalMemoryDb(':memory:');
+  const files = createSampleProjectFiles();
+  const project = analyzeProjectStructure(files, SAMPLE_PROJECT_NAME, 'sample', 'main');
+  const secFindings = runStaticAgentScan(files, 'security', 'taint-flow-and-sink-audit');
+  const firstRunFindings = orchestrateFindings(files, secFindings).findings;
+  assert.ok(firstRunFindings.length >= 2);
+
+  // Run 1: all findings are new
+  const comp1 = db.compareWithHistory(project, firstRunFindings, false);
+  assert.equal(comp1.comparison.previousSessionId, null);
+  assert.equal(comp1.comparison.newCount, firstRunFindings.length);
+  db.saveSession({
+    sessionId: 'sess_hist_1',
+    project,
+    findings: comp1.enrichedFindings,
+    modules: ['security'],
+    modelUsed: 'static-only',
+    localAiUsed: false,
+    analysisSummary: 'Initial run',
+    isSelfTest: false,
+  });
+
+  // Record an applied patch for finding #0
+  const fixedFinding = comp1.enrichedFindings[0];
+  db.recordPatchDecision({
+    findingId: fixedFinding.id,
+    project,
+    sessionId: 'sess_hist_1',
+    finding: fixedFinding,
+    action: 'applied',
+    patchCode: 'db.query("SELECT * FROM invoices WHERE email = $1", [email]);',
+    validationPassed: true,
+    validationSummary: 'Parameterized query verified',
+  });
+
+  // Run 2: finding #0 returns (regression!), finding #1 stays (recurring!), and remaining findings disappear (resolved!)
+  const run2Input = [
+    { ...firstRunFindings[0], id: 'f_run2_0' },
+    { ...firstRunFindings[1], id: 'f_run2_1' },
+  ];
+  const comp2 = db.compareWithHistory(project, run2Input, false);
+  assert.equal(comp2.comparison.previousSessionId, 'sess_hist_1');
+  assert.equal(comp2.comparison.regressionCount, 1);
+  assert.equal(comp2.comparison.recurringCount, 1);
+  assert.equal(comp2.comparison.resolvedCount, firstRunFindings.length - 2);
+  assert.equal(comp2.enrichedFindings[0].historicalStatus, 'regression');
+  assert.ok(comp2.enrichedFindings[0].previousFixSnippet?.includes('$1'));
+  assert.equal(comp2.enrichedFindings[1].historicalStatus, 'recurring');
+
+  db.saveSession({
+    sessionId: 'sess_hist_2',
+    project,
+    findings: comp2.enrichedFindings,
+    modules: ['security'],
+    modelUsed: 'static-only',
+    localAiUsed: false,
+    analysisSummary: 'Second run',
+    isSelfTest: false,
+  });
+
+  // Save a self-test session and verify it stays isolated from user sessions
+  db.saveSession({
+    sessionId: 'selftest_unit_1',
+    project: { ...project, name: 'EvoTest Platform (Self-Test)', sourceType: 'self-test', stableKey: 'evotest:self-test' },
+    findings: [],
+    modules: ['security', 'green', 'qa'],
+    modelUsed: 'deterministic-self-test',
+    localAiUsed: false,
+    analysisSummary: 'Self-test ok',
+    isSelfTest: true,
+  });
+
+  const overview = db.getOverview(20);
+  assert.equal(overview.stats.totalSessions, 2);
+  assert.equal(overview.stats.selfTestRuns, 1);
+  assert.equal(overview.sessions.every((s) => !s.isSelfTest), true);
+  assert.equal(overview.selfTestSessions.length, 1);
+
+  // Backup and restore into a brand new in-memory DB
+  const backup = db.exportBackup();
+  const db2 = new HistoricalMemoryDb(':memory:');
+  const restored = db2.restoreBackup(backup);
+  assert.ok(restored.sessionsRestored >= 3);
+  assert.ok(restored.findingsRestored >= firstRunFindings.length);
+  assert.equal(db2.searchFindings({ query: 'SQL' }).length >= 1, true);
+});
+
+test('EvoTest self-testing workflow runs deterministically with zero failed platform checks', async () => {
+  const { runEvoTestSelfTest } = await import('../server/selfTest');
+  const report = runEvoTestSelfTest({ persistToHistory: false });
+  assert.ok(report.filesScanned >= 15, `Expected >= 15 EvoTest source files scanned, got ${report.filesScanned}`);
+  assert.equal(
+    report.summary.failed,
+    0,
+    `Expected 0 failed self-test checks, got: ${report.checks
+      .filter((c) => c.status === 'fail')
+      .map((c) => `${c.name}: ${c.detail}`)
+      .join('; ')}`
+  );
+  assert.ok(report.disclaimer.toLowerCase().includes('does not guarantee'));
+});

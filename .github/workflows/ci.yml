@@ -1,0 +1,46 @@
+name: EvoTest CI & Self-Test
+
+on:
+  push:
+    branches: ['main']
+  pull_request:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      ALLOW_PAID_SERVICES: 'false'
+      ALLOW_PAID_AI: 'false'
+      ALLOW_PAID_HOSTING: 'false'
+      ALLOW_AUTOMATIC_UPGRADES: 'false'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: Run automated unit & integration tests
+        run: npm test
+
+      - name: Run EvoTest self-testing audit
+        run: npm run self-test
+
+      - name: Dependency vulnerability check (advisory)
+        run: npm audit --audit-level=high || true
+
+      - name: Build production bundle
+        run: npm run build

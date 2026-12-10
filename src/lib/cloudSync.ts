@@ -56,8 +56,9 @@ export async function ensureUserProfile(
       return {
         theme: data.theme === 'dark' ? 'dark' : 'light',
         defaultModel:
+          data.defaultModel === 'gemini-3.5-flash-lite' ||
           data.defaultModel === 'gemini-3.1-flash-lite'
-            ? 'gemini-3.1-flash-lite'
+            ? 'gemini-3.5-flash-lite'
             : 'gemini-4-hydrogen',
       };
     }

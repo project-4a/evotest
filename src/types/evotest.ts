@@ -2,9 +2,17 @@ export type AgentType = 'security' | 'green' | 'qa';
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 
-export type VerificationStatus = 'verified' | 'needs_review' | 'conflict_resolved' | 'suspected';
+export type VerificationStatus =
+  | 'verified'
+  | 'needs_review'
+  | 'conflict_resolved'
+  | 'suspected'
+  | 'potential'
+  | 'false_positive';
 
 export type PatchStatus = 'proposed' | 'approved' | 'rejected' | 'applied' | 'rolled_back';
+
+export type HistoricalMatchStatus = 'new' | 'recurring' | 'regression' | 'similar_historical';
 
 export type WorkspaceSection =
   | 'overview'
@@ -18,9 +26,9 @@ export type WorkspaceSection =
   | 'reports'
   | 'settings';
 
-export type SourceType = 'upload' | 'github' | 'sample';
+export type SourceType = 'upload' | 'github' | 'sample' | 'url' | 'self-test';
 
-export type SupportedModel = 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
+export type SupportedModel = 'gemini-4-hydrogen' | 'gemini-3.5-flash-lite';
 
 export interface ProjectFile {
   id: string;
@@ -33,8 +41,10 @@ export interface ProjectFile {
 
 export interface ProjectMetadata {
   name: string;
+  stableKey?: string;
   sourceType: SourceType;
   repoUrl?: string;
+  targetUrl?: string;
   branch: string;
   languages: string[];
   frameworks: string[];
@@ -79,7 +89,12 @@ export interface Finding {
   orchestratorNotes?: string;
   validationNotes?: string;
   strategyUsed?: string;
-  source?: 'static+ai' | 'ai' | 'static';
+  source?: 'static+ai' | 'ai' | 'static' | 'url-audit';
+  fingerprint?: string;
+  historicalStatus?: HistoricalMatchStatus;
+  historicalNote?: string;
+  previousFixSnippet?: string;
+  previousSessionId?: string;
 }
 
 export interface ConflictResolution {
@@ -219,5 +234,119 @@ export interface MemoryBackendConfig {
   mode: MemoryBackendMode;
   customFirebase?: CustomFirebaseConfig;
   companyDb?: CompanyDbConfig;
+}
+
+export interface ZeroCostConfig {
+  allowPaidServices: boolean;
+  allowPaidAi: boolean;
+  allowPaidHosting: boolean;
+  allowAutomaticUpgrades: boolean;
+}
+
+export interface LocalAiStatus {
+  available: boolean;
+  provider: 'ollama' | 'deterministic-local' | 'disabled';
+  model: string;
+  endpoint: string | null;
+  detail: string;
+}
+
+export interface HistoricalComparisonSummary {
+  projectKey: string;
+  previousSessionId: string | null;
+  previousSessionDate: string | null;
+  newCount: number;
+  recurringCount: number;
+  regressionCount: number;
+  similarCount: number;
+  resolvedCount: number;
+  resolvedTitles: string[];
+}
+
+export interface HistoricalSessionRecord {
+  id: string;
+  projectKey: string;
+  projectName: string;
+  sourceType: SourceType;
+  targetUrl?: string | null;
+  isSelfTest: boolean;
+  modules: string[];
+  modelUsed: string;
+  localAiUsed: boolean;
+  status: string;
+  analysisSummary: string;
+  findingsCount: number;
+  criticalCount: number;
+  highCount: number;
+  mediumCount: number;
+  lowCount: number;
+  createdAt: string;
+}
+
+export interface HistoricalFindingRecord {
+  id: string;
+  sessionId: string;
+  projectKey: string;
+  fingerprint: string;
+  issueCode: string;
+  agent: AgentType;
+  title: string;
+  severity: Severity;
+  filePath: string;
+  startLine: number;
+  endLine: number;
+  description: string;
+  recommendation: string;
+  proposedCode: string;
+  verificationStatus: string;
+  patchStatus: string;
+  historicalStatus: string;
+  createdAt: string;
+}
+
+export interface UrlScanTelemetry {
+  requestedUrl: string;
+  finalUrl: string;
+  status: number;
+  durationMs: number;
+  bytesRead: number;
+  redirectCount: number;
+  httpsEnforced: boolean;
+  compression: string | null;
+  securityHeadersPresent: string[];
+  securityHeadersMissing: string[];
+}
+
+export interface SelfTestCheckItem {
+  id: string;
+  module: 'security' | 'performance' | 'qa';
+  name: string;
+  status: 'pass' | 'warn' | 'fail';
+  detail: string;
+  evidence?: string;
+}
+
+export interface SelfTestReport {
+  id: string;
+  ranAt: string;
+  durationMs: number;
+  filesScanned: number;
+  totalLinesScanned: number;
+  disclaimer: string;
+  summary: {
+    passed: number;
+    warnings: number;
+    failed: number;
+    securityFindings: number;
+    performanceFindings: number;
+    qaFindings: number;
+  };
+  metrics: {
+    heapUsedMb: number;
+    largestSourceFileKb: number;
+    avgFileLines: number;
+  };
+  checks: SelfTestCheckItem[];
+  findings: Finding[];
 }
 

@@ -1,12 +1,15 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  Activity,
+  AlertTriangle,
   ArrowDown,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Cloud,
+  Cpu,
   Database,
   Download,
   ExternalLink,
@@ -19,12 +22,14 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  Play,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
+import { apiUrl } from '../lib/apiClient';
 import {
   createTeamInviteLink,
   getMemoryBackendLabel,
@@ -33,10 +38,27 @@ import {
 } from '../lib/memoryBackend';
 import { testCustomFirebaseConnection } from '../lib/firebase';
 import type {
+  HistoricalSessionRecord,
+  LocalAiStatus,
   MemoryBackendConfig,
+  SelfTestReport,
   SupportedModel,
   UserPreferences,
+  ZeroCostConfig,
 } from '../types/evotest';
+
+export interface SystemHealthStatus {
+  zeroCost: ZeroCostConfig;
+  externalAiQuota: { paused: boolean; reason: string | null; resumeAt: string | null };
+  localAi: LocalAiStatus;
+  historyStats?: {
+    totalProjects: number;
+    totalSessions: number;
+    totalFindings: number;
+    totalPatchDecisions: number;
+    selfTestRuns: number;
+  };
+}
 
 interface SettingsViewProps {
   preferences: UserPreferences;
@@ -52,6 +74,7 @@ interface SettingsViewProps {
   syncedSessionsCount: number;
   ltmCount: number;
   geminiConfigured: boolean | null;
+  systemHealth: SystemHealthStatus | null;
   onSignIn: () => void;
   onSignOut: () => void;
   onForceSync: () => void;
@@ -72,6 +95,7 @@ export function SettingsView({
   syncedSessionsCount,
   ltmCount,
   geminiConfigured,
+  systemHealth,
   onSignIn,
   onSignOut,
   onForceSync,
@@ -88,6 +112,45 @@ export function SettingsView({
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [activeGuide, setActiveGuide] = useState<'firebase' | 'env' | 'team' | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [selfTestRunning, setSelfTestRunning] = useState(false);
+  const [selfTestReport, setSelfTestReport] = useState<SelfTestReport | null>(null);
+  const [selfTestHistory, setSelfTestHistory] = useState<HistoricalSessionRecord[]>([]);
+  const [selfTestError, setSelfTestError] = useState<string | null>(null);
+
+  const loadSelfTestHistory = useCallback(async () => {
+    try {
+      const res = await fetch(apiUrl('/api/self-test/history'));
+      if (!res.ok) return;
+      const data = (await res.json()) as { runs?: HistoricalSessionRecord[] };
+      if (Array.isArray(data.runs)) {
+        setSelfTestHistory(data.runs);
+      }
+    } catch {
+      // Backend may not be running in static-only preview
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSelfTestHistory();
+  }, [loadSelfTestHistory]);
+
+  const handleRunSelfTest = async () => {
+    setSelfTestRunning(true);
+    setSelfTestError(null);
+    try {
+      const res = await fetch(apiUrl('/api/self-test/run'), { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'EvoTest self-test failed.');
+      }
+      setSelfTestReport(data as SelfTestReport);
+      await loadSelfTestHistory();
+    } catch (err) {
+      setSelfTestError(err instanceof Error ? err.message : 'Unable to run EvoTest self-test.');
+    } finally {
+      setSelfTestRunning(false);
+    }
+  };
 
   const activeMeta = useMemo(
     () => getMemoryBackendLabel(memoryBackend, defaultFirebaseProjectId),
@@ -752,10 +815,218 @@ export function SettingsView({
             }
             className="px-3 py-2 text-xs font-medium bg-white dark:bg-[#0A0A0A] border border-black/15 dark:border-white/15 rounded-lg text-[#09090b] dark:text-[#FAFAFA] focus:outline-none focus:ring-2 focus:ring-[#09090b] dark:focus:ring-white"
           >
-            <option value="gemini-4-hydrogen">Gemini 4 Flash (Balanced Depth)</option>
-            <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite (Low Latency)</option>
+            <option value="gemini-4-hydrogen">Gemini 4 Flash (Free Tier · Balanced Depth)</option>
+            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Free Tier · Low Latency)</option>
           </select>
         </div>
+      </section>
+
+      {/* Zero-Cost Guardrails & Hybrid AI Status (Read-Only, Zero API Key UI) */}
+      <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA] flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-[#09090b] dark:text-[#FAFAFA]" />
+              Zero-Cost Policy &amp; Hybrid AI Status
+            </h3>
+            <p className="text-xs text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
+              EvoTest defaults strictly to ₹0 / free operation. Paid services, paid-only AI models,
+              and automatic upgrades are blocked unless explicitly enabled via server environment
+              flags.
+            </p>
+          </div>
+          <span className="font-mono text-[11px] px-2.5 py-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+            ZERO-COST MODE ACTIVE
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="p-3.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10 space-y-1.5">
+            <div className="font-semibold text-[#09090b] dark:text-[#FAFAFA]">Cost Guardrails</div>
+            <div className="font-mono text-[11px] text-[#52525B] dark:text-[#A1A1AA] space-y-0.5">
+              <div>ALLOW_PAID_SERVICES: {String(systemHealth?.zeroCost.allowPaidServices ?? false)}</div>
+              <div>ALLOW_PAID_AI: {String(systemHealth?.zeroCost.allowPaidAi ?? false)}</div>
+              <div>ALLOW_PAID_HOSTING: {String(systemHealth?.zeroCost.allowPaidHosting ?? false)}</div>
+              <div>
+                ALLOW_AUTOMATIC_UPGRADES:{' '}
+                {String(systemHealth?.zeroCost.allowAutomaticUpgrades ?? false)}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10 space-y-1.5">
+            <div className="font-semibold text-[#09090b] dark:text-[#FAFAFA]">Local AI &amp; Fallback</div>
+            <div className="font-mono text-[11px] text-[#09090b] dark:text-[#FAFAFA]">
+              {systemHealth?.localAi.provider || 'deterministic-local'} ·{' '}
+              {systemHealth?.localAi.model || 'built-in'}
+            </div>
+            <p className="text-[11px] text-[#52525B] dark:text-[#A1A1AA] leading-relaxed">
+              {systemHealth?.localAi.detail ||
+                'Deterministic local triage and static analyzers are active with zero external cost.'}
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10 space-y-1.5">
+            <div className="font-semibold text-[#09090b] dark:text-[#FAFAFA]">External Free-Tier AI</div>
+            <div className="font-mono text-[11px] text-[#09090b] dark:text-[#FAFAFA]">
+              {systemHealth?.externalAiQuota.paused
+                ? 'PAUSED (Quota Reached)'
+                : geminiConfigured
+                  ? 'CONNECTED (Server-Side)'
+                  : 'STATIC / LOCAL ONLY'}
+            </div>
+            <p className="text-[11px] text-[#52525B] dark:text-[#A1A1AA] leading-relaxed">
+              {systemHealth?.externalAiQuota.reason ||
+                'External Gemini API runs strictly server-side using free-tier models only. Quota exhaustion pauses external calls without upgrading.'}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* EvoTest Self-Testing & Platform Health (Separated from User Projects) */}
+      <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA] flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[#09090b] dark:text-[#FAFAFA]" />
+              EvoTest Self-Testing &amp; Platform Health
+            </h3>
+            <p className="text-xs text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
+              Audits EvoTest&apos;s own codebase for security controls, performance metrics, and QA
+              readiness. Stored strictly separate from user projects.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={selfTestRunning}
+            onClick={handleRunSelfTest}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-[#09090b] hover:bg-zinc-800 dark:bg-white dark:text-[#09090b] dark:hover:bg-zinc-200 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            {selfTestRunning ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Running Self-Test...
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5" />
+                Run EvoTest Self-Test
+              </>
+            )}
+          </button>
+        </div>
+
+        {selfTestError && (
+          <div className="p-3 text-xs text-red-700 dark:text-red-300 bg-red-500/10 border border-red-500/25 rounded-lg">
+            {selfTestError}
+          </div>
+        )}
+
+        {selfTestReport && (
+          <div className="space-y-4 pt-2 border-t border-black/[0.08] dark:border-white/10">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+                <div className="font-mono text-base font-bold text-emerald-700 dark:text-emerald-400">
+                  {selfTestReport.summary.passed}
+                </div>
+                <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Passed</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+                <div className="font-mono text-base font-bold text-amber-700 dark:text-amber-300">
+                  {selfTestReport.summary.warnings}
+                </div>
+                <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Warnings</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+                <div className="font-mono text-base font-bold text-red-700 dark:text-red-400">
+                  {selfTestReport.summary.failed}
+                </div>
+                <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Failed</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+                <div className="font-mono text-base font-bold text-[#09090b] dark:text-[#FAFAFA]">
+                  {selfTestReport.filesScanned}
+                </div>
+                <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Files Scanned</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+                <div className="font-mono text-base font-bold text-[#09090b] dark:text-[#FAFAFA]">
+                  {selfTestReport.metrics.heapUsedMb} MB
+                </div>
+                <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Heap Used</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+                <div className="font-mono text-base font-bold text-[#09090b] dark:text-[#FAFAFA]">
+                  {selfTestReport.durationMs} ms
+                </div>
+                <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Duration</div>
+              </div>
+            </div>
+
+            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] border border-black/[0.08] dark:border-white/10 rounded-lg overflow-hidden">
+              {selfTestReport.checks.map((check) => (
+                <div key={check.id} className="px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-medium text-[#09090b] dark:text-[#FAFAFA] flex items-center gap-2">
+                      {check.status === 'pass' ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      ) : check.status === 'warn' ? (
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
+                      )}
+                      <span>{check.name}</span>
+                      <span className="font-mono text-[10px] uppercase text-[#52525B] dark:text-[#A1A1AA]">
+                        {check.module}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#52525B] dark:text-[#A1A1AA] mt-0.5 pl-5">
+                      {check.detail}
+                    </p>
+                  </div>
+                  <span
+                    className={`font-mono text-[11px] uppercase shrink-0 ${
+                      check.status === 'pass'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : check.status === 'warn'
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-red-700 dark:text-red-400'
+                    }`}
+                  >
+                    {check.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <p className="text-[11px] text-[#52525B] dark:text-[#A1A1AA] italic">
+              {selfTestReport.disclaimer}
+            </p>
+          </div>
+        )}
+
+        {selfTestHistory.length > 0 && (
+          <div className="pt-2 border-t border-black/[0.08] dark:border-white/10 space-y-2">
+            <div className="text-xs font-medium text-[#09090b] dark:text-[#FAFAFA]">
+              Recent Self-Test Runs ({selfTestHistory.length})
+            </div>
+            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] border border-black/[0.08] dark:border-white/10 rounded-lg text-xs">
+              {selfTestHistory.slice(0, 5).map((run) => (
+                <div key={run.id} className="px-3.5 py-2 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="font-mono text-[#09090b] dark:text-[#FAFAFA]">{run.id}</span>
+                    <span className="ml-2 text-[#52525B] dark:text-[#A1A1AA]">
+                      {run.findingsCount} finding(s)
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] text-[#52525B] dark:text-[#A1A1AA] shrink-0">
+                    {new Date(run.createdAt).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Execution Safety & Governance */}

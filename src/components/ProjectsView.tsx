@@ -5,14 +5,38 @@ import {
   FileCode2,
   FolderGit2,
   GitBranch,
+  Globe,
   Loader2,
   Play,
+  ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
 import JSZip from 'jszip';
+import { apiUrl } from '../lib/apiClient';
 import { analyzeProjectStructure, detectLanguageFromPath, sanitizeVirtualPath } from '../lib/staticAnalyzers';
-import type { CloudSessionSummary, ProjectFile, ProjectMetadata } from '../types/evotest';
+import type {
+  AgentType,
+  CloudSessionSummary,
+  ConflictResolution,
+  Finding,
+  HistoricalComparisonSummary,
+  ProjectFile,
+  ProjectMetadata,
+  SupportedModel,
+  UrlScanTelemetry,
+} from '../types/evotest';
+
+export interface UrlAuditCompletedPayload {
+  sessionId: string;
+  project: ProjectMetadata;
+  files: ProjectFile[];
+  findings: Finding[];
+  conflicts: ConflictResolution[];
+  analysisSummary: string;
+  telemetry: UrlScanTelemetry;
+  historicalComparison: HistoricalComparisonSummary;
+}
 
 interface ProjectsViewProps {
   project: ProjectMetadata | null;
@@ -20,14 +44,16 @@ interface ProjectsViewProps {
   stmChunksCount: number;
   cloudSessions: CloudSessionSummary[];
   cloudUserEmail: string | null;
+  defaultModel: SupportedModel;
   onProjectImported: (project: ProjectMetadata, files: ProjectFile[]) => void;
+  onUrlAuditCompleted: (payload: UrlAuditCompletedPayload) => void;
   onLoadSampleProject: () => void;
   onResumeCloudSession: (sessionId: string) => void;
   onDeleteCloudSession: (sessionId: string) => void;
   onGoToRuns: () => void;
 }
 
-type ImportTab = 'upload' | 'github' | 'cloud';
+type ImportTab = 'upload' | 'github' | 'url' | 'cloud';
 
 export function ProjectsView({
   project,
@@ -35,7 +61,9 @@ export function ProjectsView({
   stmChunksCount,
   cloudSessions,
   cloudUserEmail,
+  defaultModel,
   onProjectImported,
+  onUrlAuditCompleted,
   onLoadSampleProject,
   onResumeCloudSession,
   onDeleteCloudSession,
@@ -44,6 +72,13 @@ export function ProjectsView({
   const [activeTab, setActiveTab] = useState<ImportTab>('upload');
   const [repoUrl, setRepoUrl] = useState('');
   const [branch, setBranch] = useState('');
+  const [targetUrl, setTargetUrl] = useState('');
+  const [urlAuthorized, setUrlAuthorized] = useState(false);
+  const [urlAgents, setUrlAgents] = useState<Record<AgentType, boolean>>({
+    security: true,
+    green: true,
+    qa: true,
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -72,7 +107,7 @@ export function ProjectsView({
 
         let serverHandled = false;
         try {
-          const response = await fetch('/api/projects/upload-zip', {
+          const response = await fetch(apiUrl('/api/projects/upload-zip'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ filename: zipFile.name, base64 }),
@@ -169,7 +204,7 @@ export function ProjectsView({
 
     setLoading(true);
     try {
-      const response = await fetch('/api/projects/github', {
+      const response = await fetch(apiUrl('/api/projects/github'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -184,6 +219,48 @@ export function ProjectsView({
       onProjectImported(data.project, data.files);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'GitHub import failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleWebsiteUrlAudit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!targetUrl.trim()) {
+      setError('Enter a valid http:// or https:// website URL to test.');
+      return;
+    }
+    if (!urlAuthorized) {
+      setError('Confirm that you are authorized to run non-destructive checks on this target URL.');
+      return;
+    }
+    const enabledAgents = (['security', 'green', 'qa'] as AgentType[]).filter((a) => urlAgents[a]);
+    if (enabledAgents.length === 0) {
+      setError('Select at least one testing module.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch(apiUrl('/api/testing/url-scan'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: targetUrl.trim(),
+          authorized: true,
+          enabledAgents,
+          model: defaultModel,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Website URL audit failed.');
+      }
+      onUrlAuditCompleted(data as UrlAuditCompletedPayload);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Website URL audit failed.');
     } finally {
       setLoading(false);
     }
@@ -221,6 +298,20 @@ export function ProjectsView({
               }`}
             >
               GitHub Repository
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('url');
+                setError(null);
+              }}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                activeTab === 'url'
+                  ? 'bg-[#09090b] text-white dark:bg-white dark:text-[#09090b]'
+                  : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090b] dark:hover:text-[#FAFAFA]'
+              }`}
+            >
+              Website URL Testing
             </button>
             <button
               type="button"
@@ -370,6 +461,94 @@ export function ProjectsView({
                 <span className="text-xs text-[#52525B] dark:text-[#A1A1AA]">
                   Fetches up to 30 source files directly from GitHub REST API.
                 </span>
+              </div>
+            </form>
+          )}
+
+          {activeTab === 'url' && (
+            <form onSubmit={handleWebsiteUrlAudit} className="space-y-4 max-w-2xl">
+              <div>
+                <label
+                  htmlFor="website-target-url"
+                  className="block text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] mb-1.5"
+                >
+                  Target Website URL (Non-Destructive Audit)
+                </label>
+                <div className="relative">
+                  <Globe className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="website-target-url"
+                    type="url"
+                    value={targetUrl}
+                    onChange={(e) => setTargetUrl(e.target.value)}
+                    placeholder="https://example.com"
+                    className="w-full pl-8 pr-3 py-2 text-sm bg-white dark:bg-[#0A0A0A] border border-black/15 dark:border-white/15 rounded-lg text-[#09090b] dark:text-[#FAFAFA] placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#09090b] dark:focus:ring-white"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs text-[#09090b] dark:text-[#FAFAFA]">
+                <span className="text-[#52525B] dark:text-[#A1A1AA] font-medium">Modules:</span>
+                {(
+                  [
+                    { id: 'security' as const, label: 'Security Headers & TLS' },
+                    { id: 'green' as const, label: 'Green Computing & Latency' },
+                    { id: 'qa' as const, label: 'QA / Accessibility / UI' },
+                  ]
+                ).map((item) => (
+                  <label key={item.id} className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={urlAgents[item.id]}
+                      onChange={() =>
+                        setUrlAgents((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                      }
+                      className="rounded border-black/20 dark:border-white/20 text-[#09090b] focus:ring-[#09090b] dark:focus:ring-white"
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10 space-y-2.5">
+                <label className="flex items-start gap-2.5 text-xs text-[#09090b] dark:text-[#FAFAFA] cursor-pointer select-none">
+                  <input
+                    id="url-auth-checkbox"
+                    type="checkbox"
+                    checked={urlAuthorized}
+                    onChange={(e) => setUrlAuthorized(e.target.checked)}
+                    className="mt-0.5 rounded border-black/20 dark:border-white/20 text-[#09090b] focus:ring-[#09090b] dark:focus:ring-white"
+                  />
+                  <span>
+                    I confirm that I own or have explicit authorization to run safe, read-only
+                    verification checks against this target URL.
+                  </span>
+                </label>
+                <div className="flex items-start gap-2 text-[11px] text-[#52525B] dark:text-[#A1A1AA]">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>
+                    SSRF-protected: localhost, private RFC1918 networks, link-local, and cloud
+                    metadata endpoints are blocked before any network request is made. Only safe
+                    HTTP GET inspection is performed.
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#09090b] hover:bg-zinc-800 dark:bg-white dark:text-[#09090b] dark:hover:bg-zinc-200 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Auditing live website...
+                    </>
+                  ) : (
+                    'Run Authorized Website Audit'
+                  )}
+                </button>
               </div>
             </form>
           )}

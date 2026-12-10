@@ -168,8 +168,8 @@ export function TestingRunsView({
               disabled={isRunning}
               className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-[#0A0A0A] border border-black/15 dark:border-white/15 rounded-lg text-[#09090b] dark:text-[#FAFAFA] focus:outline-none focus:ring-2 focus:ring-[#09090b] dark:focus:ring-white"
             >
-              <option value="gemini-4-hydrogen">Gemini 4 Flash (Recommended)</option>
-              <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite (Fastest)</option>
+              <option value="gemini-4-hydrogen">Gemini 4 Flash (Free Tier · Recommended)</option>
+              <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Free Tier · Fastest)</option>
             </select>
 
             <button

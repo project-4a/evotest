@@ -4,16 +4,17 @@ import { CheckCircle2, Loader2, LogOut, X } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { OverviewView } from './components/OverviewView';
-import { ProjectsView } from './components/ProjectsView';
+import { ProjectsView, type UrlAuditCompletedPayload } from './components/ProjectsView';
 import { TestingRunsView } from './components/TestingRunsView';
 import { FindingsWorkspace } from './components/FindingsWorkspace';
 import { PatchReviewModal } from './components/PatchReviewModal';
 import { MemoryHistoryView } from './components/MemoryHistoryView';
 import { ReportsView } from './components/ReportsView';
-import { SettingsView } from './components/SettingsView';
+import { SettingsView, type SystemHealthStatus } from './components/SettingsView';
 import { OnboardingGate, type UserSession } from './components/OnboardingGate';
 import IntroSequence, { shouldPlayIntro } from './components/IntroSequence';
 import { Floating3DParticles } from './components/Floating3DParticles';
+import { apiUrl } from './lib/apiClient';
 import {
   configureActiveFirebase,
   getActiveAuth,
@@ -68,6 +69,7 @@ import type {
   CloudSessionSummary,
   ConflictResolution,
   Finding,
+  HistoricalComparisonSummary,
   LtmExperience,
   MemoryBackendConfig,
   ProjectFile,
@@ -75,6 +77,7 @@ import type {
   StmChunk,
   StmRetrievalLog,
   SupportedModel,
+  UrlScanTelemetry,
   UserPreferences,
   ValidationResult,
   WorkspaceSection,
@@ -194,6 +197,9 @@ export default function App() {
   const [findings, setFindings] = useState<Finding[]>([]);
   const [conflicts, setConflicts] = useState<ConflictResolution[]>([]);
   const [analysisSummary, setAnalysisSummary] = useState('');
+  const [historicalComparison, setHistoricalComparison] =
+    useState<HistoricalComparisonSummary | null>(null);
+  const [urlTelemetry, setUrlTelemetry] = useState<UrlScanTelemetry | null>(null);
 
   // Dual-memory state (STM strictly session-scoped, LTM cloud-synced when signed in)
   const [stmChunks, setStmChunks] = useState<StmChunk[]>([]);
@@ -256,6 +262,7 @@ export default function App() {
     };
   });
   const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
+  const [systemHealth, setSystemHealth] = useState<SystemHealthStatus | null>(null);
 
   const defaultFirebaseProjectId = getDefaultFirebaseProjectId();
   const backendMeta = useMemo(
@@ -343,15 +350,21 @@ export default function App() {
         return;
       }
       const filename = downloadBugReport(format, {
+        sessionId,
         project,
         files,
         findings,
         conflicts,
         analysisSummary,
+        historicalComparison,
       });
-      showToast(`Downloaded bug report: ${filename}`);
+      showToast(
+        format === 'pdf'
+          ? `Opened print dialog for ${filename}`
+          : `Downloaded bug report: ${filename}`
+      );
     },
-    [project, files, findings, conflicts, analysisSummary, showToast]
+    [sessionId, project, files, findings, conflicts, analysisSummary, historicalComparison, showToast]
   );
 
   // Persist selected workspace page for the current browser session so refresh restores it
@@ -422,11 +435,19 @@ export default function App() {
   // Check backend health & test Firestore connectivity on boot
   useEffect(() => {
     testFirestoreConnection();
-    fetch('/api/health')
+    fetch(apiUrl('/api/health'))
       .then((res) => res.json())
       .then((data) => {
         if (typeof data.geminiConfigured === 'boolean') {
           setGeminiConfigured(data.geminiConfigured);
+        }
+        if (data.zeroCost && data.localAi && data.externalAiQuota) {
+          setSystemHealth({
+            zeroCost: data.zeroCost,
+            externalAiQuota: data.externalAiQuota,
+            localAi: data.localAi,
+            historyStats: data.historyStats,
+          });
         }
       })
       .catch(() => {
@@ -676,6 +697,8 @@ export default function App() {
     setFindings([]);
     setConflicts([]);
     setAnalysisSummary('');
+    setHistoricalComparison(null);
+    setUrlTelemetry(null);
     setStmChunks([]);
     setStmRetrievals([]);
     setSelectedFindingId(null);
@@ -702,6 +725,8 @@ export default function App() {
       setFindings([]);
       setConflicts([]);
       setAnalysisSummary('');
+      setHistoricalComparison(null);
+      setUrlTelemetry(null);
       setStmChunks(chunks);
       setStmRetrievals([]);
       setSelectedFindingId(null);
@@ -759,6 +784,31 @@ export default function App() {
       handleProjectImported(meta, sampleFiles, targetSection);
     },
     [handleProjectImported]
+  );
+
+  const handleUrlAuditCompleted = useCallback(
+    (payload: UrlAuditCompletedPayload) => {
+      const chunks = buildStmIndex(payload.files, 45, 6);
+      setSessionId(payload.sessionId);
+      setProject(payload.project);
+      setFiles(payload.files);
+      setFindings(payload.findings);
+      setConflicts(payload.conflicts);
+      setAnalysisSummary(payload.analysisSummary);
+      setHistoricalComparison(payload.historicalComparison);
+      setUrlTelemetry(payload.telemetry);
+      setStmChunks(chunks);
+      setStmRetrievals([]);
+      setSelectedFindingId(null);
+      setPatchReviewFinding(null);
+      setRunError(null);
+      setAgentStates(createInitialAgentStates());
+      navigateTo('findings', null);
+      showToast(
+        `Website audit complete for ${payload.project.name}: ${payload.findings.length} finding(s) recorded.`
+      );
+    },
+    [navigateTo, showToast]
   );
 
   const handleResumeCloudSession = async (targetSessionId: string) => {
@@ -854,7 +904,7 @@ export default function App() {
 
       let response: Response | null = null;
       try {
-        response = await fetch('/api/testing/run', {
+        response = await fetch(apiUrl('/api/testing/run'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -981,6 +1031,9 @@ export default function App() {
               setFindings(finalFindings);
               setConflicts(finalConflicts);
               setAnalysisSummary(finalSummary);
+              if (event.historicalComparison) {
+                setHistoricalComparison(event.historicalComparison as HistoricalComparisonSummary);
+              }
               if (Array.isArray(event.stmChunks)) setStmChunks(event.stmChunks as StmChunk[]);
               if (Array.isArray(event.stmRetrievals)) {
                 setStmRetrievals(event.stmRetrievals as StmRetrievalLog[]);
@@ -1048,7 +1101,12 @@ export default function App() {
   const recordRlAndSync = async (
     finding: Finding,
     outcome: 'approved_pass' | 'approved_fail' | 'rejected' | 'rolled_back',
-    summary: string
+    summary: string,
+    patchAction?: {
+      action: 'applied' | 'approved' | 'rejected' | 'rolled_back';
+      patchCode?: string;
+      validationPassed: boolean;
+    }
   ) => {
     const primaryLanguage = project?.languages[0] || 'typescript';
     const exp = createRlExperience({
@@ -1063,6 +1121,26 @@ export default function App() {
     });
 
     setLocalLtmExperiences((prev) => [exp, ...prev]);
+
+    if (project && patchAction) {
+      fetch(apiUrl('/api/history/patch-decision'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          findingId: finding.id,
+          project,
+          sessionId,
+          finding,
+          action: patchAction.action,
+          patchCode: patchAction.patchCode,
+          validationPassed: patchAction.validationPassed,
+          validationSummary: summary,
+          rlExperience: exp,
+        }),
+      }).catch(() => {
+        // Non-fatal in static-only preview
+      });
+    }
 
     if (memoryBackend.mode === 'company_api' && memoryBackend.companyDb) {
       try {
@@ -1094,7 +1172,7 @@ export default function App() {
 
       let validation: ValidationResult;
       try {
-        const valRes = await fetch('/api/patches/validate', {
+        const valRes = await fetch(apiUrl('/api/patches/validate'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1130,7 +1208,12 @@ export default function App() {
       await recordRlAndSync(
         updatedFinding,
         validation.passed ? 'approved_pass' : 'approved_fail',
-        `${finding.issueCode} applied to ${finding.filePath}: ${validation.summary}`
+        `${finding.issueCode} applied to ${finding.filePath}: ${validation.summary}`,
+        {
+          action: 'applied',
+          patchCode: finalCode,
+          validationPassed: validation.passed,
+        }
       );
 
       if (memoryBackend.mode === 'company_api' && memoryBackend.companyDb && project) {
@@ -1183,7 +1266,11 @@ export default function App() {
     await recordRlAndSync(
       updatedFinding,
       'rejected',
-      `${finding.issueCode} rejected by developer on ${finding.filePath}`
+      `${finding.issueCode} rejected by developer on ${finding.filePath}`,
+      {
+        action: 'rejected',
+        validationPassed: false,
+      }
     );
 
     if (memoryBackend.mode === 'company_api' && memoryBackend.companyDb && project) {
@@ -1246,7 +1333,11 @@ export default function App() {
     await recordRlAndSync(
       updatedFinding,
       'rolled_back',
-      `${finding.issueCode} rolled back on ${finding.filePath}`
+      `${finding.issueCode} rolled back on ${finding.filePath}`,
+      {
+        action: 'rolled_back',
+        validationPassed: false,
+      }
     );
 
     if (memoryBackend.mode === 'company_api' && memoryBackend.companyDb && project) {
@@ -1532,9 +1623,11 @@ export default function App() {
               stmChunksCount={stmChunks.length}
               cloudSessions={cloudSessions}
               cloudUserEmail={effectiveCloudIdentity}
+              defaultModel={preferences.defaultModel}
               onProjectImported={(nextProj, nextFiles) =>
                 handleProjectImported(nextProj, nextFiles, 'overview')
               }
+              onUrlAuditCompleted={handleUrlAuditCompleted}
               onLoadSampleProject={() => handleLoadSampleProject('overview')}
               onResumeCloudSession={handleResumeCloudSession}
               onDeleteCloudSession={handleDeleteCloudSession}
@@ -1598,6 +1691,8 @@ export default function App() {
               findings={findings}
               conflicts={conflicts}
               analysisSummary={analysisSummary}
+              historicalComparison={historicalComparison}
+              urlTelemetry={urlTelemetry}
               onDownloadBugReport={handleDownloadBugReport}
             />
           )}
@@ -1625,6 +1720,7 @@ export default function App() {
               syncedSessionsCount={cloudSessions.length}
               ltmCount={ltmExperiences.length}
               geminiConfigured={geminiConfigured}
+              systemHealth={systemHealth}
               onSignIn={handleSignIn}
               onSignOut={handleRequestSignOut}
               onForceSync={handleForceSync}

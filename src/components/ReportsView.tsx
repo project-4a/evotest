@@ -1,13 +1,15 @@
 import React from 'react';
-import { Bug, Download, FileCode2, FileSpreadsheet, FileText } from 'lucide-react';
+import { Bug, Download, FileCode2, FileSpreadsheet, FileText, Globe, History, Printer } from 'lucide-react';
 import { LanguageBreakdown } from './LanguageBreakdown';
 import type { BugReportFormat } from '../lib/bugReport';
 import type {
   ConflictResolution,
   Finding,
+  HistoricalComparisonSummary,
   ProjectFile,
   ProjectMetadata,
   Severity,
+  UrlScanTelemetry,
 } from '../types/evotest';
 
 interface ReportsViewProps {
@@ -16,6 +18,8 @@ interface ReportsViewProps {
   findings: Finding[];
   conflicts: ConflictResolution[];
   analysisSummary: string;
+  historicalComparison?: HistoricalComparisonSummary | null;
+  urlTelemetry?: UrlScanTelemetry | null;
   onDownloadBugReport: (format: BugReportFormat) => void;
 }
 
@@ -33,6 +37,8 @@ export function ReportsView({
   findings,
   conflicts,
   analysisSummary,
+  historicalComparison,
+  urlTelemetry,
   onDownloadBugReport,
 }: ReportsViewProps) {
   if (!project || findings.length === 0) {
@@ -101,10 +107,18 @@ export function ReportsView({
           <button
             type="button"
             onClick={() => onDownloadBugReport('json')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white dark:bg-[#111113] border border-black/10 dark:border-white/15 rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/10 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white dark:bg-[#111113] border border-black/10 dark:border-white/15 rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             JSON (.json)
+          </button>
+          <button
+            type="button"
+            onClick={() => onDownloadBugReport('pdf')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white dark:bg-[#111113] border border-black/10 dark:border-white/15 rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            PDF (Print)
           </button>
         </div>
       </div>
@@ -117,6 +131,89 @@ export function ReportsView({
           <p className="text-sm text-[#09090b] dark:text-[#FAFAFA] leading-relaxed">
             {analysisSummary}
           </p>
+        </section>
+      )}
+
+      {historicalComparison && historicalComparison.previousSessionId && (
+        <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA] flex items-center gap-2">
+              <History className="w-4 h-4 text-[#52525B] dark:text-[#A1A1AA]" />
+              Historical Comparison (vs. Previous Run)
+            </h3>
+            <span className="font-mono text-[11px] text-[#52525B] dark:text-[#A1A1AA]">
+              Prior session: {historicalComparison.previousSessionId}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {[
+              { label: 'New', value: historicalComparison.newCount, tone: '' },
+              { label: 'Recurring', value: historicalComparison.recurringCount, tone: 'text-amber-700 dark:text-amber-300' },
+              { label: 'Regressions', value: historicalComparison.regressionCount, tone: 'text-red-700 dark:text-red-400' },
+              { label: 'Similar', value: historicalComparison.similarCount, tone: '' },
+              { label: 'Resolved', value: historicalComparison.resolvedCount, tone: 'text-emerald-700 dark:text-emerald-400' },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="p-3 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10"
+              >
+                <div className={`font-mono text-lg font-bold tabular-nums ${item.tone || 'text-[#09090b] dark:text-[#FAFAFA]'}`}>
+                  {item.value}
+                </div>
+                <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">{item.label}</div>
+              </div>
+            ))}
+          </div>
+          {historicalComparison.resolvedTitles.length > 0 && (
+            <div className="text-xs text-[#52525B] dark:text-[#A1A1AA]">
+              <span className="font-semibold text-[#09090b] dark:text-[#FAFAFA]">
+                Resolved since previous run:{' '}
+              </span>
+              {historicalComparison.resolvedTitles.join(' · ')}
+            </div>
+          )}
+        </section>
+      )}
+
+      {urlTelemetry && (
+        <section className="bg-white dark:bg-[#111113] border border-black/[0.08] dark:border-white/10 rounded-xl p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[#09090b] dark:text-[#FAFAFA] flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[#52525B] dark:text-[#A1A1AA]" />
+              Live Website URL Telemetry
+            </h3>
+            <span className="font-mono text-[11px] text-[#52525B] dark:text-[#A1A1AA]">
+              {urlTelemetry.finalUrl}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+            <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+              <div className="font-mono font-semibold text-[#09090b] dark:text-[#FAFAFA]">HTTP {urlTelemetry.status}</div>
+              <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Status</div>
+            </div>
+            <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+              <div className="font-mono font-semibold text-[#09090b] dark:text-[#FAFAFA]">{urlTelemetry.durationMs} ms</div>
+              <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Response Time</div>
+            </div>
+            <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+              <div className="font-mono font-semibold text-[#09090b] dark:text-[#FAFAFA]">
+                {(urlTelemetry.bytesRead / 1024).toFixed(1)} KB
+              </div>
+              <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">HTML Payload</div>
+            </div>
+            <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+              <div className="font-mono font-semibold text-[#09090b] dark:text-[#FAFAFA]">
+                {urlTelemetry.httpsEnforced ? 'HTTPS' : 'HTTP'}
+              </div>
+              <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Transport</div>
+            </div>
+            <div className="p-2.5 rounded-lg bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10">
+              <div className="font-mono font-semibold text-[#09090b] dark:text-[#FAFAFA]">
+                {urlTelemetry.compression || 'none'}
+              </div>
+              <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Compression</div>
+            </div>
+          </div>
         </section>
       )}
 
@@ -206,7 +303,25 @@ export function ReportsView({
                   {f.agent === 'green' ? 'Green Computing' : f.agent === 'qa' ? 'Functional QA' : 'Security'}
                 </span>{' '}
                 · <span className="font-sans capitalize">{f.patchStatus.replace('_', ' ')}</span>
+                {f.historicalStatus && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <span className="font-sans capitalize">
+                      History: {f.historicalStatus.replace('_', ' ')}
+                    </span>
+                  </>
+                )}
               </div>
+
+              {f.historicalNote && (
+                <div className="text-[11px] text-[#52525B] dark:text-[#A1A1AA] bg-black/[0.02] dark:bg-[#0A0A0A] border border-black/[0.08] dark:border-white/10 rounded-lg px-3 py-2">
+                  <span className="font-semibold text-[#09090b] dark:text-[#FAFAFA]">
+                    Historical Note:{' '}
+                  </span>
+                  {f.historicalNote}
+                </div>
+              )}
 
               <p className="text-[#09090b] dark:text-[#FAFAFA] leading-relaxed">
                 {f.description}

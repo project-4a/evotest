@@ -3,18 +3,21 @@ import type {
   AgentType,
   ConflictResolution,
   Finding,
+  HistoricalComparisonSummary,
   ProjectFile,
   ProjectMetadata,
 } from '../types/evotest';
 
-export type BugReportFormat = 'markdown' | 'html' | 'csv' | 'json';
+export type BugReportFormat = 'markdown' | 'html' | 'csv' | 'json' | 'pdf';
 
 export interface BugReportInput {
+  sessionId?: string;
   project: ProjectMetadata | null;
   files: ProjectFile[];
   findings: Finding[];
   conflicts: ConflictResolution[];
   analysisSummary: string;
+  historicalComparison?: HistoricalComparisonSummary | null;
 }
 
 function agentDisplayName(agent: AgentType): string {
@@ -48,8 +51,16 @@ function sanitizeFileSlug(name?: string): string {
   return slug || 'evotest-session';
 }
 
+function historicalLabel(status?: string): string {
+  if (status === 'regression') return 'Regression (previously fixed)';
+  if (status === 'recurring') return 'Recurring';
+  if (status === 'similar_historical') return 'Similar historical';
+  if (status === 'new') return 'New';
+  return 'New';
+}
+
 export function buildBugReportMarkdown(input: BugReportInput): string {
-  const { project, files, findings, conflicts, analysisSummary } = input;
+  const { sessionId, project, files, findings, conflicts, analysisSummary, historicalComparison } = input;
   const languages = computeLanguageBreakdown(files);
   const generatedAt = new Date().toISOString();
 
@@ -63,6 +74,8 @@ export function buildBugReportMarkdown(input: BugReportInput): string {
     `# Bug Report — ${project?.name || 'Active Verification Session'}`,
     '',
     `- **Generated:** ${generatedAt}`,
+    ...(sessionId ? [`- **Session ID:** \`${sessionId}\``] : []),
+    ...(project?.targetUrl ? [`- **Target URL:** ${project.targetUrl}`] : []),
     `- **Branch:** ${project?.branch || 'local'}`,
     `- **Files Scanned:** ${project?.fileCount ?? files.length} (${project?.totalLines ?? files.reduce((s, f) => s + f.lineCount, 0)} lines)`,
     `- **Total Bugs Identified:** ${findings.length} (${critical} Critical, ${high} High, ${medium} Medium, ${low} Low/Info)`,
@@ -72,6 +85,27 @@ export function buildBugReportMarkdown(input: BugReportInput): string {
 
   if (analysisSummary) {
     lines.push('## Executive Assessment', '', analysisSummary, '');
+  }
+
+  if (historicalComparison && historicalComparison.previousSessionId) {
+    lines.push(
+      '## Historical Comparison',
+      '',
+      `- **Compared Against Prior Session:** \`${historicalComparison.previousSessionId}\` (${historicalComparison.previousSessionDate || 'previous run'})`,
+      `- **New Issues:** ${historicalComparison.newCount}`,
+      `- **Recurring Issues:** ${historicalComparison.recurringCount}`,
+      `- **Regressions (Previously Fixed):** ${historicalComparison.regressionCount}`,
+      `- **Similar Historical Issues:** ${historicalComparison.similarCount}`,
+      `- **Resolved Since Last Run:** ${historicalComparison.resolvedCount}`,
+      ''
+    );
+    if (historicalComparison.resolvedTitles.length > 0) {
+      lines.push(
+        '### Resolved Since Previous Run',
+        ...historicalComparison.resolvedTitles.map((t) => `- ${t}`),
+        ''
+      );
+    }
   }
 
   if (languages.length > 0) {
@@ -88,11 +122,11 @@ export function buildBugReportMarkdown(input: BugReportInput): string {
   lines.push(
     '## Summary Table',
     '',
-    '| Bug ID | Severity | Agent | Location | Title | Status |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| Bug ID | Severity | Agent | History | Location | Title | Status |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
     ...findings.map(
       (f) =>
-        `| ${f.issueCode} | ${f.severity.toUpperCase()} | ${agentDisplayName(f.agent)} | \`${f.filePath}:${f.startLine}\` | ${f.title.replace(/\|/g, '/')} | ${f.patchStatus.replace('_', ' ')} |`
+        `| ${f.issueCode} | ${f.severity.toUpperCase()} | ${agentDisplayName(f.agent)} | ${historicalLabel(f.historicalStatus)} | \`${f.filePath}:${f.startLine}\` | ${f.title.replace(/\|/g, '/')} | ${f.patchStatus.replace('_', ' ')} |`
     ),
     ''
   );
@@ -105,6 +139,7 @@ export function buildBugReportMarkdown(input: BugReportInput): string {
       '',
       `- **Severity:** ${f.severity.toUpperCase()}`,
       `- **Category / Agent:** ${agentDisplayName(f.agent)}`,
+      `- **Historical Status:** ${historicalLabel(f.historicalStatus)}`,
       `- **Location:** \`${f.filePath}\` (Lines ${f.startLine}–${f.endLine})`,
       `- **Verification Status:** ${f.verificationStatus.replace('_', ' ')}`,
       `- **Patch Status:** ${f.patchStatus.replace('_', ' ')}`,
@@ -116,6 +151,14 @@ export function buildBugReportMarkdown(input: BugReportInput): string {
       f.impact,
       ''
     );
+
+    if (f.historicalNote) {
+      lines.push('#### Historical Context', f.historicalNote, '');
+    }
+
+    if (f.previousFixSnippet) {
+      lines.push('#### Previous Fix Reference', '```', f.previousFixSnippet, '```', '');
+    }
 
     if (f.evidence) {
       lines.push('#### Evidence', '```', f.evidence, '```', '');
@@ -173,6 +216,7 @@ export function buildBugReportCsv(input: BugReportInput): string {
     'Title',
     'Severity',
     'Agent',
+    'Historical Status',
     'File Path',
     'Start Line',
     'End Line',
@@ -189,6 +233,7 @@ export function buildBugReportCsv(input: BugReportInput): string {
     f.title,
     f.severity.toUpperCase(),
     agentDisplayName(f.agent),
+    historicalLabel(f.historicalStatus),
     f.filePath,
     String(f.startLine),
     String(f.endLine),
@@ -207,15 +252,17 @@ export function buildBugReportCsv(input: BugReportInput): string {
 }
 
 export function buildBugReportJson(input: BugReportInput): string {
-  const { project, files, findings, conflicts, analysisSummary } = input;
+  const { sessionId, project, files, findings, conflicts, analysisSummary, historicalComparison } = input;
   const languageBreakdown = computeLanguageBreakdown(files);
 
   const report = {
     reportType: 'EvoTest Bug Report',
+    sessionId: sessionId || null,
     generatedAt: new Date().toISOString(),
     project,
     languageBreakdown,
     analysisSummary,
+    historicalComparison: historicalComparison || null,
     totals: {
       bugs: findings.length,
       critical: findings.filter((f) => f.severity === 'critical').length,
@@ -234,7 +281,7 @@ export function buildBugReportJson(input: BugReportInput): string {
 }
 
 export function buildBugReportHtml(input: BugReportInput): string {
-  const { project, files, findings, conflicts, analysisSummary } = input;
+  const { sessionId, project, files, findings, conflicts, analysisSummary, historicalComparison } = input;
   const languages = computeLanguageBreakdown(files);
   const generatedAt = new Date().toLocaleString();
   const projectName = escapeHtml(project?.name || 'Active Verification Session');
@@ -245,6 +292,26 @@ export function buildBugReportHtml(input: BugReportInput): string {
     if (sev === 'medium') return '#B45309';
     return '#1D4ED8';
   };
+
+  const historySection =
+    historicalComparison && historicalComparison.previousSessionId
+      ? `<section class="card">
+          <h2>Historical Comparison</h2>
+          <p class="muted mono">Compared against prior session ${escapeHtml(historicalComparison.previousSessionId)} (${escapeHtml(historicalComparison.previousSessionDate || 'previous run')})</p>
+          <div class="stat-grid">
+            <div><div class="stat-val">${historicalComparison.newCount}</div><div class="muted">New</div></div>
+            <div><div class="stat-val">${historicalComparison.recurringCount}</div><div class="muted">Recurring</div></div>
+            <div><div class="stat-val">${historicalComparison.regressionCount}</div><div class="muted">Regressions</div></div>
+            <div><div class="stat-val">${historicalComparison.similarCount}</div><div class="muted">Similar</div></div>
+            <div><div class="stat-val">${historicalComparison.resolvedCount}</div><div class="muted">Resolved</div></div>
+          </div>
+          ${
+            historicalComparison.resolvedTitles.length > 0
+              ? `<p><strong>Resolved since last run:</strong> ${historicalComparison.resolvedTitles.map(escapeHtml).join(', ')}</p>`
+              : ''
+          }
+        </section>`
+      : '';
 
   const langSection =
     languages.length > 0
@@ -277,12 +344,13 @@ export function buildBugReportHtml(input: BugReportInput): string {
       (f) => `<article class="bug">
         <div class="bug-head">
           <div>
-            <span class="mono muted">${escapeHtml(f.issueCode)} · ${escapeHtml(agentDisplayName(f.agent))}</span>
+            <span class="mono muted">${escapeHtml(f.issueCode)} · ${escapeHtml(agentDisplayName(f.agent))} · ${escapeHtml(historicalLabel(f.historicalStatus))}</span>
             <h3>${escapeHtml(f.title)}</h3>
           </div>
           <span class="sev" style="color:${sevColor(f.severity)}">${escapeHtml(f.severity.toUpperCase())}</span>
         </div>
         <p class="mono meta">${escapeHtml(f.filePath)} (L${f.startLine}–L${f.endLine}) · Patch: ${escapeHtml(f.patchStatus.replace('_', ' '))}</p>
+        ${f.historicalNote ? `<p><strong>Historical Context:</strong> ${escapeHtml(f.historicalNote)}</p>` : ''}
         <p><strong>Description:</strong> ${escapeHtml(f.description)}</p>
         <p><strong>Impact:</strong> ${escapeHtml(f.impact)}</p>
         ${f.reproductionSteps ? `<p><strong>Reproduction:</strong> ${escapeHtml(f.reproductionSteps)}</p>` : ''}
@@ -332,6 +400,8 @@ export function buildBugReportHtml(input: BugReportInput): string {
     .muted { color: #64748B; font-size: 12px; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     .card, .bug { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+    .stat-val { font-size: 18px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     .lang-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; gap: 2px; margin-bottom: 14px; background: #E2E8F0; }
     .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -351,9 +421,10 @@ export function buildBugReportHtml(input: BugReportInput): string {
   <div class="wrap">
     <header>
       <h1>EvoTest Bug Report — ${projectName}</h1>
-      <div class="muted mono">Generated ${escapeHtml(generatedAt)} · ${findings.length} bugs · ${project?.fileCount ?? files.length} files · Branch: ${escapeHtml(project?.branch || 'local')}</div>
+      <div class="muted mono">Generated ${escapeHtml(generatedAt)}${sessionId ? ` · Session ${escapeHtml(sessionId)}` : ''} · ${findings.length} bugs · ${project?.fileCount ?? files.length} files · Branch: ${escapeHtml(project?.branch || 'local')}</div>
     </header>
     ${analysisSummary ? `<section class="card"><h2>Executive Assessment</h2><p>${escapeHtml(analysisSummary)}</p></section>` : ''}
+    ${historySection}
     ${langSection}
     <section>
       <h2>Detailed Bugs (${findings.length})</h2>
@@ -365,8 +436,51 @@ export function buildBugReportHtml(input: BugReportInput): string {
 </html>`;
 }
 
+function printReportViaHiddenIframe(html: string): void {
+  if (typeof document === 'undefined') return;
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.style.opacity = '0';
+
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    iframe.remove();
+  };
+
+  iframe.onload = () => {
+    try {
+      const win = iframe.contentWindow;
+      if (win) {
+        win.addEventListener('afterprint', cleanup, { once: true });
+        win.focus();
+        win.print();
+      }
+    } finally {
+      window.setTimeout(cleanup, 60_000);
+    }
+  };
+
+  iframe.srcdoc = html;
+  document.body.appendChild(iframe);
+}
+
 export function downloadBugReport(format: BugReportFormat, input: BugReportInput): string {
   const slug = sanitizeFileSlug(input.project?.name);
+
+  if (format === 'pdf') {
+    const html = buildBugReportHtml(input);
+    printReportViaHiddenIframe(html);
+    return `${slug}-bug-report.pdf`;
+  }
+
   let content: string;
   let filename: string;
   let mimeType: string;
