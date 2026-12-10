@@ -3,11 +3,11 @@ import React, { useEffect, useLayoutEffect, useRef } from "react";
 type ElRef = { current: HTMLElement | null };
 
 type Props = {
-  /** The "EvoTest" logo text in the navbar. The typed word flies to it. */
-  brandRef: ElRef;
-  /** The existing "Get Started" button. The glowing cursor morphs into it. */
-  buttonRef: ElRef;
-  /** Called mid-animation: start fading the rest of the page in (headline, subtitle, theme toggle...). */
+  /** The "EvoTest" logo text in the navbar. The typed word flies to it when present. */
+  brandRef?: ElRef;
+  /** The existing "Get Started" button. The glowing cursor morphs into it when present. */
+  buttonRef?: ElRef;
+  /** Called mid-animation: start fading the rest of the page in (headline, subtitle, theme toggle, or dashboard). */
   onReveal?: () => void;
   /** Called when the intro is finished: unmount this component. */
   onDone?: () => void;
@@ -31,38 +31,12 @@ const CSS = `
 @keyframes evoPulse{0%,40%{opacity:1}60%,90%{opacity:.08}100%{opacity:1}}
 `;
 
-const LAST_SEEN_KEY = "evotest:lastSeen";
-const REFRESH_WINDOW_MS = 10000;
-
-let decision: boolean | null = null;
-
+/**
+ * Plays the startup typing intro on every page load (both logged-in and logged-out),
+ * without reading or writing any intro-seen storage flags or touching auth data.
+ */
 export function shouldPlayIntro(): boolean {
-  if (decision !== null) return decision;
-  let play = true;
-  try {
-    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    const type = nav ? nav.type : "navigate";
-    const last = Number(localStorage.getItem(LAST_SEEN_KEY) || 0);
-    const gap = Date.now() - last;
-    const looksLikeRefresh = (type === "reload" || type === "back_forward") && gap >= 0 && gap < REFRESH_WINDOW_MS;
-    play = !looksLikeRefresh;
-  } catch {
-    play = true;
-  }
-  decision = play;
-  startPresenceTracking();
-  return play;
-}
-
-let tracking = false;
-function startPresenceTracking() {
-  if (tracking || typeof window === "undefined") return;
-  tracking = true;
-  const save = () => { try { localStorage.setItem(LAST_SEEN_KEY, String(Date.now())); } catch {} };
-  window.setInterval(() => { if (document.visibilityState === "visible") save(); }, 2000);
-  window.addEventListener("pagehide", save);
-  window.addEventListener("beforeunload", save);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
+  return true;
 }
 
 export default function IntroSequence({ brandRef, buttonRef, onReveal, onDone, word = "EvoTest" }: Props) {
@@ -74,7 +48,8 @@ export default function IntroSequence({ brandRef, buttonRef, onReveal, onDone, w
 
   // Hide the real logo + button before first paint so they never flash.
   useLayoutEffect(() => {
-    const brand = brandRef.current, btn = buttonRef.current;
+    const brand = brandRef?.current ?? null;
+    const btn = buttonRef?.current ?? null;
     if (brand) brand.style.opacity = "0";
     if (btn) { btn.style.visibility = "hidden"; btn.style.color = "transparent"; }
   }, []);
@@ -82,7 +57,8 @@ export default function IntroSequence({ brandRef, buttonRef, onReveal, onDone, w
   useEffect(() => {
     const root = rootRef.current!, line = lineRef.current!, wordEl = wordRef.current!;
     const cursor = cursorRef.current!, halo = haloRef.current!;
-    const brand = brandRef.current, btn = buttonRef.current;
+    const brand = brandRef?.current ?? null;
+    const btn = buttonRef?.current ?? null;
     const timers: number[] = [];
     const anims: Animation[] = [];
     const later = (fn: () => void, ms: number) => { timers.push(window.setTimeout(fn, ms)); };
@@ -94,20 +70,24 @@ export default function IntroSequence({ brandRef, buttonRef, onReveal, onDone, w
     };
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!brand || !btn || reduce) {
+    if (reduce) {
       restore(); onReveal?.(); onDone?.();
       return;
     }
 
     document.body.style.overflow = "hidden";
 
-    // Match the site's own look: logo font + color, button color + radius.
-    const brandCS = getComputedStyle(brand);
-    line.style.fontFamily = brandCS.fontFamily;
-    line.style.color = brandCS.color;
-    const btnCS = getComputedStyle(btn);
-    let bg = btnCS.backgroundColor;
-    if (!bg || bg === "rgba(0, 0, 0, 0)" || bg === "transparent") bg = "rgb(255, 255, 255)";
+    // Match the site's own look: logo font + color, button color + radius (or active dark/light theme fallback).
+    const isDark = document.documentElement.classList.contains("dark");
+    const brandCS = brand ? getComputedStyle(brand) : null;
+    line.style.fontFamily = brandCS ? brandCS.fontFamily : '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    line.style.color = brandCS ? brandCS.color : (isDark ? "rgb(250, 250, 250)" : "rgb(9, 9, 11)");
+
+    const btnCS = btn ? getComputedStyle(btn) : null;
+    let bg = btnCS ? btnCS.backgroundColor : (isDark ? "rgb(255, 255, 255)" : "rgb(9, 9, 11)");
+    if (!bg || bg === "rgba(0, 0, 0, 0)" || bg === "transparent") {
+      bg = isDark ? "rgb(255, 255, 255)" : "rgb(9, 9, 11)";
+    }
     const [r, g, b] = (bg.match(/[\d.]+/g) || ["255", "255", "255"]).map(Number);
     const glow = `0 0 6px 1px rgba(${r},${g},${b},.95), 0 0 18px 4px rgba(${r},${g},${b},.55), 0 0 42px 10px rgba(${r},${g},${b},.35)`;
     const off = `0 0 0 0 rgba(${r},${g},${b},0), 0 0 0 0 rgba(${r},${g},${b},0), 0 0 0 0 rgba(${r},${g},${b},0)`;
@@ -129,11 +109,34 @@ export default function IntroSequence({ brandRef, buttonRef, onReveal, onDone, w
         later(type, gap());
       } else {
         cursor.classList.add("evo-blink");    // breathe for a beat
-        later(morph, 1000);
+        later(finishIntro, 1000);
       }
     };
 
-    const morph = () => {
+    const finishIntro = () => {
+      // Logged-in dashboard mode (no landing Get Started button): smoothly dissolve into the dashboard
+      if (!brand || !btn || !btnCS) {
+        cursor.classList.remove("evo-blink");
+        cursor.getAnimations().forEach(a => a.cancel());
+        onReveal?.();
+        anims.push(
+          line.animate(
+            [
+              { opacity: 1, transform: "scale(1)", filter: "blur(0px)" },
+              { opacity: 0, transform: "scale(0.96)", filter: "blur(6px)" },
+            ],
+            { duration: 550, easing: "ease-out", fill: "forwards" }
+          )
+        );
+        later(() => {
+          restore();
+          root.style.display = "none";
+          onDone?.();
+        }, 580);
+        return;
+      }
+
+      // Logged-out landing page mode: morph cursor into Get Started button and glide word to navbar logo
       const cr = cursor.getBoundingClientRect();
       const fs = getComputedStyle(line).fontSize;
       cursor.classList.remove("evo-blink");

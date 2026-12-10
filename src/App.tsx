@@ -12,7 +12,8 @@ import { MemoryHistoryView } from './components/MemoryHistoryView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { OnboardingGate, type UserSession } from './components/OnboardingGate';
-import { shouldPlayIntro } from './components/IntroSequence';
+import IntroSequence, { shouldPlayIntro } from './components/IntroSequence';
+import { Floating3DParticles } from './components/Floating3DParticles';
 import {
   configureActiveFirebase,
   getActiveAuth,
@@ -145,9 +146,10 @@ export default function App() {
   // First-visit onboarding session persisted in localStorage
   const [userSession, setUserSession] = useState<UserSession | null>(() => loadStoredUserSession());
 
-  // Startup loading-screen intro: decide ONCE on first render
+  // Startup loading-screen intro: decide ONCE on first render (plays on every load, logged in or out)
   const [playIntro] = useState(() => shouldPlayIntro());
   const [introDone, setIntroDone] = useState(!playIntro);
+  const [dashboardIntroRevealing, setDashboardIntroRevealing] = useState(false);
 
   // Active session state — ALWAYS starts fresh on each new session
   const [sessionId, setSessionId] = useState<string>(() => createFreshSessionId());
@@ -1343,6 +1345,23 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex bg-[#FAF9F6] dark:bg-[#09090b] text-[#09090b] dark:text-[#FAFAFA]">
+      {playIntro && !introDone && (
+        <div
+          aria-hidden="true"
+          className={`fixed inset-0 z-[9998] overflow-hidden bg-[#FAF9F6] dark:bg-[#09090b] transition-opacity duration-500 ease-out ${
+            dashboardIntroRevealing ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+        >
+          <Floating3DParticles
+            color={preferences.theme === 'dark' ? '#FFFFFF' : '#09090b'}
+            count={180}
+          />
+          <IntroSequence
+            onReveal={() => setDashboardIntroRevealing(true)}
+            onDone={() => setIntroDone(true)}
+          />
+        </div>
+      )}
       <Sidebar
         activeSection={activeSection}
         onSelectSection={(sec) => {
