@@ -31,6 +31,8 @@ interface SidebarProps {
   memoryBackendLabel?: string;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  activeItemRef?: React.RefObject<HTMLButtonElement | null>;
+  introRevealState?: 'idle' | 'hidden' | 'revealing';
 }
 
 interface NavItem {
@@ -51,6 +53,8 @@ export function Sidebar({
   memoryBackendLabel,
   mobileOpen,
   onCloseMobile,
+  activeItemRef,
+  introRevealState = 'idle',
 }: SidebarProps) {
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Overview', icon: LayoutGrid, group: 'workspace' },
@@ -70,20 +74,51 @@ export function Sidebar({
     onCloseMobile();
   };
 
-  const renderGroup = (title: string, group: NavItem['group']) => {
+  const getRevealStyle = (delayMs: number): React.CSSProperties | undefined => {
+    if (introRevealState === 'idle') return undefined;
+    if (introRevealState === 'hidden') {
+      return {
+        opacity: 0,
+        transform: 'translate3d(0, 12px, 0)',
+        filter: 'blur(5px)',
+        pointerEvents: 'none',
+      };
+    }
+    return {
+      opacity: 1,
+      transform: 'translate3d(0, 0, 0)',
+      filter: 'blur(0px)',
+      transition: 'opacity 0.85s ease-out, transform 0.85s ease-out, filter 0.85s ease-out',
+      transitionDelay: `${delayMs}ms`,
+    };
+  };
+
+  const renderGroup = (
+    title: string,
+    group: NavItem['group'],
+    attachActiveRef: boolean,
+    groupDelayMs: number
+  ) => {
     const items = navItems.filter((item) => item.group === group);
     return (
       <div className="mb-5">
-        <div className="px-3 mb-1.5 text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
+        <div
+          style={attachActiveRef ? getRevealStyle(groupDelayMs) : undefined}
+          className="px-3 mb-1.5 text-[11px] font-medium text-zinc-400 dark:text-zinc-500"
+        >
           {title}
         </div>
         <ul className="space-y-0.5">
-          {items.map((item) => {
+          {items.map((item, idx) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
             return (
-              <li key={item.id}>
+              <li
+                key={item.id}
+                style={attachActiveRef && !active ? getRevealStyle(groupDelayMs + idx * 25) : undefined}
+              >
                 <button
+                  ref={attachActiveRef && active ? activeItemRef : undefined}
                   type="button"
                   onClick={() => handleNav(item.id)}
                   aria-current={active ? 'page' : undefined}
@@ -123,9 +158,12 @@ export function Sidebar({
     );
   };
 
-  const sidebarContent = (
+  const renderSidebarContent = (attachActiveRef: boolean) => (
     <div className="flex flex-col h-full bg-white dark:bg-[#0A0A0A] border-r border-black/[0.08] dark:border-white/10 w-60">
-      <div className="h-14 px-4 flex items-center justify-between border-b border-black/[0.08] dark:border-white/10 shrink-0">
+      <div
+        style={attachActiveRef ? getRevealStyle(0) : undefined}
+        className="h-14 px-4 flex items-center justify-between border-b border-black/[0.08] dark:border-white/10 shrink-0"
+      >
         <button
           type="button"
           onClick={() => handleNav('overview')}
@@ -144,12 +182,15 @@ export function Sidebar({
       </div>
 
       <nav aria-label="Primary workspace navigation" className="flex-1 overflow-y-auto px-2.5 py-4">
-        {renderGroup('Workspace', 'workspace')}
-        {renderGroup('Verification Agents', 'agents')}
-        {renderGroup('Intelligence & Reports', 'system')}
+        {renderGroup('Workspace', 'workspace', attachActiveRef, 30)}
+        {renderGroup('Verification Agents', 'agents', attachActiveRef, 90)}
+        {renderGroup('Intelligence & Reports', 'system', attachActiveRef, 140)}
       </nav>
 
-      <div className="p-3 border-t border-black/[0.08] dark:border-white/10 space-y-2 shrink-0">
+      <div
+        style={attachActiveRef ? getRevealStyle(180) : undefined}
+        className="p-3 border-t border-black/[0.08] dark:border-white/10 space-y-2 shrink-0"
+      >
         <button
           type="button"
           onClick={() => {
@@ -190,7 +231,7 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden lg:block shrink-0">{sidebarContent}</aside>
+      <aside className="hidden lg:block shrink-0">{renderSidebarContent(true)}</aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden flex">
@@ -199,7 +240,7 @@ export function Sidebar({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative z-50 h-full">{sidebarContent}</div>
+          <div className="relative z-50 h-full">{renderSidebarContent(false)}</div>
         </div>
       )}
     </>

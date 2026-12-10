@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { CheckCircle2, Loader2, LogOut, X } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
@@ -105,6 +105,33 @@ function loadStoredUserSession(): UserSession | null {
   }
 }
 
+const ACTIVE_SECTION_STORAGE_KEY = 'evotest_active_section_v1';
+const VALID_WORKSPACE_SECTIONS: ReadonlySet<WorkspaceSection> = new Set<WorkspaceSection>([
+  'overview',
+  'projects',
+  'runs',
+  'findings',
+  'security',
+  'green',
+  'qa',
+  'memory',
+  'reports',
+  'settings',
+]);
+
+function loadStoredActiveSection(): WorkspaceSection {
+  if (typeof window === 'undefined') return 'overview';
+  try {
+    const raw = window.sessionStorage.getItem(ACTIVE_SECTION_STORAGE_KEY);
+    if (raw && VALID_WORKSPACE_SECTIONS.has(raw as WorkspaceSection)) {
+      return raw as WorkspaceSection;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'overview';
+}
+
 function createFreshSessionId(): string {
   return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -150,10 +177,13 @@ export default function App() {
   const [playIntro] = useState(() => shouldPlayIntro());
   const [introDone, setIntroDone] = useState(!playIntro);
   const [dashboardIntroRevealing, setDashboardIntroRevealing] = useState(false);
+  const activeNavItemRef = useRef<HTMLButtonElement | null>(null);
 
-  // Active session state — ALWAYS starts fresh on each new session
+  // Active session state — restore selected workspace page across refreshes in this tab session
   const [sessionId, setSessionId] = useState<string>(() => createFreshSessionId());
-  const [activeSection, setActiveSection] = useState<WorkspaceSection>('overview');
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>(() =>
+    loadStoredActiveSection()
+  );
   const [navHistory, setNavHistory] = useState<
     Array<{ section: WorkspaceSection; findingId: string | null }>
   >([]);
@@ -323,6 +353,16 @@ export default function App() {
     },
     [project, files, findings, conflicts, analysisSummary, showToast]
   );
+
+  // Persist selected workspace page for the current browser session so refresh restores it
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.sessionStorage.setItem(ACTIVE_SECTION_STORAGE_KEY, activeSection);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [activeSection]);
 
   // Sync Tailwind dark class on <html> and persist locally
   useEffect(() => {
@@ -1343,22 +1383,36 @@ export default function App() {
     );
   }
 
+  const dashboardIntroActive = playIntro && !introDone;
+  const dashboardRevealStyle: React.CSSProperties | undefined = !dashboardIntroActive
+    ? undefined
+    : !dashboardIntroRevealing
+      ? {
+          opacity: 0,
+          transform: 'translate3d(0, 14px, 0)',
+          filter: 'blur(6px)',
+          pointerEvents: 'none',
+        }
+      : {
+          opacity: 1,
+          transform: 'translate3d(0, 0, 0)',
+          filter: 'blur(0px)',
+          transition: 'opacity 0.85s ease-out, transform 0.85s ease-out, filter 0.85s ease-out',
+          transitionDelay: '100ms',
+        };
+
   return (
     <div className="min-h-screen flex bg-[#FAF9F6] dark:bg-[#09090b] text-[#09090b] dark:text-[#FAFAFA]">
-      {playIntro && !introDone && (
+      {dashboardIntroActive && (
         <div
           aria-hidden="true"
-          className={`fixed inset-0 z-[9998] overflow-hidden bg-[#FAF9F6] dark:bg-[#09090b] transition-opacity duration-500 ease-out ${
+          className={`fixed inset-0 z-[9998] overflow-hidden bg-[#FAF9F6] dark:bg-[#09090b] transition-opacity duration-700 ease-out ${
             dashboardIntroRevealing ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
           <Floating3DParticles
             color={preferences.theme === 'dark' ? '#FFFFFF' : '#09090b'}
             count={180}
-          />
-          <IntroSequence
-            onReveal={() => setDashboardIntroRevealing(true)}
-            onDone={() => setIntroDone(true)}
           />
         </div>
       )}
@@ -1374,9 +1428,13 @@ export default function App() {
         memoryBackendLabel={backendMeta.shortLabel}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
+        activeItemRef={activeNavItemRef}
+        introRevealState={
+          dashboardIntroActive ? (dashboardIntroRevealing ? 'revealing' : 'hidden') : 'idle'
+        }
       />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0" style={dashboardRevealStyle}>
         <TopBar
           activeSection={activeSection}
           project={project}
@@ -1663,6 +1721,15 @@ export default function App() {
         >
           <span>{toastMessage}</span>
         </div>
+      )}
+
+      {dashboardIntroActive && (
+        <IntroSequence
+          buttonRef={activeNavItemRef}
+          targetSelector='aside [aria-current="page"]'
+          onReveal={() => setDashboardIntroRevealing(true)}
+          onDone={() => setIntroDone(true)}
+        />
       )}
     </div>
   );
