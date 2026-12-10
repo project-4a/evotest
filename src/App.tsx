@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { CheckCircle2, Loader2, LogOut, X } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { OverviewView } from './components/OverviewView';
@@ -185,6 +186,8 @@ export default function App() {
   const [patchReviewFinding, setPatchReviewFinding] = useState<Finding | null>(null);
   const [isApplyingPatch, setIsApplyingPatch] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [signOutDialogOpen, setSignOutDialogOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   // Memory storage backend (Built-in EvoTest Cloud, Own Firebase Project, or Company DB API)
   const [memoryBackend, setMemoryBackend] = useState<MemoryBackendConfig>(() =>
@@ -542,7 +545,16 @@ export default function App() {
     }
   };
 
-  const handleSignOut = async () => {
+  const handleRequestSignOut = () => {
+    setSignOutDialogOpen(true);
+  };
+
+  const handleConfirmSignOut = async () => {
+    setIsSigningOut(true);
+    const signedOutIdentity =
+      userSession?.mode === 'guest'
+        ? 'Guest session ended.'
+        : `Signed out${userSession?.email ? ` of ${userSession.email}` : ''}.`;
     try {
       if (cloudUser) {
         await signOut(getActiveAuth());
@@ -553,7 +565,11 @@ export default function App() {
       if (typeof window !== 'undefined') {
         window.localStorage.removeItem(USER_SESSION_STORAGE_KEY);
       }
+      setIsSigningOut(false);
+      setSignOutDialogOpen(false);
+      setIntroDone(true);
       setUserSession(null);
+      showToast(signedOutIdentity);
     }
   };
 
@@ -1292,16 +1308,36 @@ export default function App() {
 
   if (!userSession) {
     return (
-      <OnboardingGate
-        theme={preferences.theme}
-        onToggleTheme={handleToggleTheme}
-        onComplete={handleOnboardingComplete}
-        onGoogleLogin={handleGoogleOnboardingLogin}
-        onGitHubLogin={handleGitHubOnboardingLogin}
-        playIntro={playIntro}
-        introDone={introDone}
-        onIntroDone={() => setIntroDone(true)}
-      />
+      <>
+        <OnboardingGate
+          theme={preferences.theme}
+          onToggleTheme={handleToggleTheme}
+          onComplete={handleOnboardingComplete}
+          onGoogleLogin={handleGoogleOnboardingLogin}
+          onGitHubLogin={handleGitHubOnboardingLogin}
+          playIntro={playIntro}
+          introDone={introDone}
+          onIntroDone={() => setIntroDone(true)}
+        />
+        {toastMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 max-w-sm px-4 py-2.5 text-xs font-medium text-white dark:text-[#09090b] bg-[#09090b] dark:bg-white border border-black/10 dark:border-white/20 rounded-xl shadow-lg"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 opacity-85" />
+            <span>{toastMessage}</span>
+            <button
+              type="button"
+              onClick={() => setToastMessage(null)}
+              aria-label="Dismiss notification"
+              className="ml-1 opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </>
     );
   }
 
@@ -1345,7 +1381,7 @@ export default function App() {
           memoryBackendMode={memoryBackend.mode}
           memoryBackendShortLabel={backendMeta.shortLabel}
           onSignIn={handleSignIn}
-          onSignOut={handleSignOut}
+          onSignOut={handleRequestSignOut}
           onOpenSettings={() => navigateTo('settings', null)}
           onOpenMobileNav={() => setMobileNavOpen(true)}
         />
@@ -1513,7 +1549,7 @@ export default function App() {
               ltmCount={ltmExperiences.length}
               geminiConfigured={geminiConfigured}
               onSignIn={handleSignIn}
-              onSignOut={handleSignOut}
+              onSignOut={handleRequestSignOut}
               onForceSync={handleForceSync}
               onRefreshCompanyDb={refreshCompanyDbData}
             />
@@ -1531,13 +1567,82 @@ export default function App() {
         />
       )}
 
+      {signOutDialogOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="signout-dialog-title"
+          onClick={() => {
+            if (!isSigningOut) setSignOutDialogOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && !isSigningOut) setSignOutDialogOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-black/[0.08] bg-white/95 p-6 shadow-2xl backdrop-blur-md dark:border-white/10 dark:bg-[#111113]/95"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-black/[0.08] bg-black/[0.03] text-[#09090b] dark:border-white/10 dark:bg-white/[0.05] dark:text-[#FAFAFA]">
+                  <LogOut className="h-4 w-4" />
+                </span>
+                <h2
+                  id="signout-dialog-title"
+                  className="font-display text-base font-semibold text-[#09090b] dark:text-[#FAFAFA]"
+                >
+                  Sign out of EvoTest?
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={isSigningOut}
+                onClick={() => setSignOutDialogOpen(false)}
+                aria-label="Close sign out dialog"
+                className="rounded-lg p-1 text-[#52525B] hover:text-[#09090b] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA] transition-colors cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-[#52525B] dark:text-[#A1A1AA]">
+              {userSession.mode === 'guest'
+                ? 'Your current guest session will end and you will return to the welcome screen.'
+                : `You will be signed out of ${userSession.email || userSession.name}. Cloud-synced sessions stay safely saved for your next sign-in.`}
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isSigningOut}
+                onClick={() => setSignOutDialogOpen(false)}
+                className="px-4 py-2 text-xs font-medium text-[#09090b] dark:text-[#FAFAFA] bg-white dark:bg-[#111113] hover:bg-black/[0.04] dark:hover:bg-white/10 border border-black/10 dark:border-white/15 rounded-lg transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSigningOut}
+                onClick={handleConfirmSignOut}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#09090b] hover:bg-zinc-800 dark:bg-white dark:text-[#09090b] dark:hover:bg-zinc-200 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+              >
+                {isSigningOut && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {isSigningOut ? 'Signing Out...' : 'Sign Out'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 max-w-sm px-4 py-2.5 text-xs font-medium text-white dark:text-[#09090b] bg-[#09090b] dark:bg-white border border-black/10 dark:border-white/20 rounded-xl shadow-lg backdrop-blur-xl"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 max-w-sm px-4 py-2.5 text-xs font-medium text-white dark:text-[#09090b] bg-[#09090b] dark:bg-white border border-black/10 dark:border-white/20 rounded-xl shadow-lg"
         >
-          {toastMessage}
+          <span>{toastMessage}</span>
         </div>
       )}
     </div>
